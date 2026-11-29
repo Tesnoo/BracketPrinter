@@ -33,22 +33,23 @@
         :root {
             --match-box-h: 48px;
             --col-w: 244px;
+            --qual-col-w: 180px;
             --col-gap: 22px;
-            --label-w: 25px;
+            --label-w: 24px;
             --checkbox-w: 27px;
-            --player-font: 14.5px;
+            --player-font: 14px;
             --player-pad-x: 6px;
-            --drop-label-font: 11px;
-            --drop-label-offset: -13px;
-            --seed-label-font: 10.5px;
+            --drop-label-font: 10.5px;
+            --drop-label-offset: -12px;
+            --seed-label-font: 10px;
             --seed-label-offset: -11px;
-            --qual-branch-gap: 60px;
-            --qual-branch-half: 47px;
+            --qual-branch-gap: 38px;
+            --qual-branch-half: 31px;
             --qual-slot-h: 24px;
-            --qual-top-font: 11px;
-            --qual-bot-font: 11.5px;
-            --qual-top-offset: -14px;
-            --qual-bot-offset: -15px;
+            --qual-top-font: 10.5px;
+            --qual-bot-font: 10.5px;
+            --qual-top-offset: -13px;
+            --qual-bot-offset: -14px;
         }
 
         body {
@@ -177,24 +178,24 @@
             position: relative;
         }
         .round-col.qualifier-col {
-            width: calc(var(--col-w) + 14px);
+            width: var(--qual-col-w);
         }
 
         .round-header {
-            height: 24px;
+            height: 28px;
             margin-bottom: 10px;
             background-color: #e5e7eb;
-            border-bottom: 2px solid #9ca3af;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 11.5px;
-            font-weight: 800;
-            color: #1f2937;
+            font-size: 13.5px;
+            font-weight: 700;
+            font-style: italic;
+            color: #111827;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            padding: 0 4px;
+            padding: 0 6px;
             flex-shrink: 0;
             letter-spacing: 0.01em;
         }
@@ -274,18 +275,19 @@
 
         .match-label {
             width: var(--label-w);
-            height: calc(var(--match-box-h) * 0.52);
+            height: var(--label-w);
             background-color: #4b5563;
             color: #ffffff;
-            font-weight: 800;
-            font-size: 11px;
+            font-weight: 700;
+            font-size: 11.5px;
             display: flex;
             align-items: center;
             justify-content: center;
-            border: 1.5px solid #000000;
+            border: 1px solid #000000;
             border-right: none;
             flex-shrink: 0;
             box-sizing: border-box;
+            line-height: 1;
         }
 
         .main-box-area {
@@ -307,10 +309,10 @@
             flex-shrink: 0;
         }
         .checkbox-square {
-            width: 13px;
-            height: 13px;
+            width: 12px;
+            height: 12px;
             border: 1.5px solid #4b5563;
-            border-radius: 2px;
+            border-radius: 1.5px;
             background-color: #ffffff;
         }
 
@@ -337,7 +339,7 @@
 
         .player-name-text {
             font-size: var(--player-font);
-            font-weight: 600;
+            font-weight: 500;
             color: #000000;
             white-space: nowrap;
             overflow: hidden;
@@ -402,28 +404,28 @@
 
         /* Stream Station Highlight (B&W print friendly) */
         .match-box.stream-highlight {
-            outline: 2px dashed #4b5563;
-            outline-offset: 6px;
-            border-radius: 5px;
+            outline: 1.5px dashed #4b5563;
+            outline-offset: 4px;
+            border-radius: 4px;
         }
         .stream-badge-tag {
             position: absolute;
-            top: -19px;
-            right: -4px;
+            top: -15px;
+            right: -3px;
             display: inline-flex;
             align-items: stretch;
-            border: 1.5px solid #374151;
-            border-radius: 4px;
+            border: 1px solid #374151;
+            border-radius: 2px;
             overflow: hidden;
             background-color: #ffffff;
             font-size: 9.5px;
-            font-weight: 800;
+            font-weight: 700;
             line-height: 1;
             z-index: 6;
             pointer-events: none;
         }
         .stream-badge-prefix {
-            background-color: #374151;
+            background-color: #4b5563;
             color: #ffffff;
             padding: 2px 5px;
         }
@@ -436,15 +438,16 @@
             text-overflow: ellipsis;
         }
 
-        /* Qualifier Nodes */
+        /* Qualifier Nodes (Dashed connectors + double-border slot) */
         .match-wrapper.qualifier-line::before {
             content: '';
             position: absolute;
             left: calc(var(--col-gap) * -1);
             top: 50%;
             width: var(--col-gap);
-            height: 1.5px;
-            background-color: #4b5563;
+            height: 0;
+            border-top: 1.5px dashed #4b5563;
+            z-index: 1;
         }
 
         .match-wrapper.qualifier-branch-group {
@@ -458,8 +461,9 @@
             left: calc(var(--col-gap) * -1);
             top: 50%;
             width: calc(var(--col-gap) * 0.5);
-            height: 1.5px;
-            background-color: #4b5563;
+            height: 0;
+            border-top: 1.5px dashed #4b5563;
+            z-index: 1;
         }
         .match-wrapper.qualifier-branch-group::after {
             content: '';
@@ -468,9 +472,11 @@
             top: calc(50% - var(--qual-branch-half));
             height: calc(var(--qual-branch-half) * 2);
             width: calc(var(--col-gap) * 0.5);
-            border-left: 1.5px solid #4b5563;
-            border-top: 1.5px solid #4b5563;
-            border-bottom: 1.5px solid #4b5563;
+            border-left: 1.5px dashed #4b5563;
+            border-top: 1.5px dashed #4b5563;
+            border-bottom: 1.5px dashed #4b5563;
+            box-sizing: border-box;
+            z-index: 1;
         }
 
         .qualifier-box {
@@ -483,7 +489,7 @@
         .qualifier-slot {
             width: 100%;
             height: var(--qual-slot-h);
-            border: 1.5px solid #000000;
+            border: 4px double #000000;
             background-color: #ffffff;
             box-sizing: border-box;
         }
@@ -502,39 +508,49 @@
             left: 3px;
             bottom: var(--qual-bot-offset);
             font-size: var(--qual-bot-font);
-            font-weight: 800;
+            font-weight: 700;
             color: #000000;
             white-space: nowrap;
             line-height: 1;
         }
 
-        /* Check-in Roster Table */
+        /* Check-in Roster Table (Dashed dividers from row 2 onwards) */
         .checkin-table {
             border-collapse: collapse;
-            width: 344px;
+            width: 316px;
             background-color: #ffffff;
             border: 1.5px solid #000000;
-            font-size: 12px;
+            font-size: 12.5px;
         }
         .checkin-table th {
-            background-color: #f3f4f6;
-            border: 1px solid #000000;
-            padding: 4px 6px;
+            background-color: #f9fafb;
+            border-bottom: 1.5px solid #000000;
+            border-right: 1px solid #000000;
+            padding: 5px 8px;
             font-weight: 800;
             text-align: center;
             color: #000000;
-            font-size: 11.5px;
+            font-size: 13.5px;
+        }
+        .checkin-table th:last-child {
+            border-right: none;
         }
         .checkin-table th:first-child {
-            width: 68px;
+            width: 72px;
         }
-        .checkin-table td {
-            border: 1px solid #9ca3af;
-            padding: 2px 6px;
+        .checkin-table tbody td {
+            border-top: 1px dashed #6b7280;
+            border-bottom: none;
+            border-left: none;
+            border-right: none;
+            padding: 2px 7px;
             height: 23px;
             vertical-align: middle;
         }
-        .checkin-table td:first-child {
+        .checkin-table tbody tr:first-child td {
+            border-top: none;
+        }
+        .checkin-table tbody td:first-child {
             border-right: 1px solid #000000;
             text-align: center;
         }
@@ -545,11 +561,11 @@
         }
         .gamertag-cell-text {
             display: block;
-            max-width: 262px;
+            max-width: 230px;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            font-weight: 600;
+            font-weight: 500;
             color: #000000;
             font-size: 12px;
             line-height: 1.15;
