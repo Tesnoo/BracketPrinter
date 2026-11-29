@@ -1,0 +1,1456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bracket Printer</title>
+    <link rel="icon" href="../image/BracketPrinter_logo.png" type="image/png">
+
+    <!-- OGP / Discord Embed Settings -->
+    <meta name="theme-color" content="#DB2777">
+    <meta property="og:title" content="Bracket Printer">
+    <meta property="og:description" content="Create clean, practical, print-ready tournament brackets from start.gg as PDF or JPG.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://tesnoo.github.io/BracketPrinter/en/">
+    <meta property="og:image" content="https://raw.githubusercontent.com/Tesnoo/BracketPrinter/main/image/BracketPrinter_logo.png">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="Bracket Printer">
+    <meta name="twitter:description" content="Create clean, practical, print-ready tournament brackets from start.gg as PDF or JPG.">
+    <meta name="twitter:image" content="https://raw.githubusercontent.com/Tesnoo/BracketPrinter/main/image/BracketPrinter_logo.png">
+
+    <!-- Google Fonts: Roboto -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,500;0,700;0,900;1,400;1,700;1,900&display=swap" rel="stylesheet" crossorigin="anonymous">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html-to-image/1.11.11/html-to-image.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <style>
+        :root {
+            --match-box-h: 48px;
+            --col-w: 244px;
+            --col-gap: 22px;
+            --label-w: 25px;
+            --checkbox-w: 27px;
+            --player-font: 14.5px;
+            --player-pad-x: 6px;
+            --drop-label-font: 11px;
+            --drop-label-offset: -13px;
+            --seed-label-font: 10.5px;
+            --seed-label-offset: -11px;
+            --qual-branch-gap: 60px;
+            --qual-branch-half: 47px;
+            --qual-slot-h: 24px;
+            --qual-top-font: 11px;
+            --qual-bot-font: 11.5px;
+            --qual-top-offset: -14px;
+            --qual-bot-offset: -15px;
+        }
+
+        body {
+            font-family: 'Roboto', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            overflow: hidden;
+        }
+
+        body.resizing-sidebar {
+            cursor: col-resize !important;
+            user-select: none !important;
+        }
+
+        /* Hide scrollbars while keeping wheel & drag scrolling active */
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* Sidebar collapse & drag-resize */
+        #sidebar-wrapper {
+            position: relative;
+            width: 490px;
+            min-width: 315px;
+            max-width: 630px;
+            flex-shrink: 0;
+            transition: width 0.18s ease;
+            z-index: 30;
+        }
+        body.resizing-sidebar #sidebar-wrapper {
+            transition: none;
+        }
+        #sidebar-wrapper.is-collapsed {
+            width: 0px !important;
+            min-width: 0px !important;
+            border-right: none !important;
+        }
+        #sidebar-wrapper.is-collapsed #sidebar-panel {
+            opacity: 0;
+            pointer-events: none;
+        }
+        #sidebar-wrapper.is-collapsed #sidebar-resizer {
+            display: none;
+        }
+
+        #sidebar-resizer {
+            position: absolute;
+            top: 0;
+            right: -4px;
+            width: 8px;
+            height: 100%;
+            cursor: col-resize;
+            z-index: 40;
+            background: transparent;
+            transition: background-color 0.15s ease;
+        }
+        #sidebar-resizer:hover,
+        #sidebar-resizer.is-resizing {
+            background-color: rgba(219, 39, 119, 0.35);
+        }
+
+        /* Pink toggle button attached to the outside right edge of sidebar */
+        #sidebar-toggle-btn {
+            position: absolute;
+            top: 14px;
+            right: -36px;
+            width: 36px;
+            height: 52px;
+            background-color: #DB2777;
+            color: #ffffff;
+            border: none;
+            border-radius: 0 10px 10px 0;
+            box-shadow: 2px 3px 8px rgba(0, 0, 0, 0.18);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: 900;
+            line-height: 1;
+            cursor: pointer;
+            z-index: 45;
+            transition: background-color 0.15s ease, transform 0.15s ease;
+        }
+        #sidebar-toggle-btn:hover {
+            background-color: #be185d;
+        }
+
+        /* Drag-to-pan preview viewport */
+        #preview-viewport {
+            cursor: grab;
+        }
+        #preview-viewport.is-panning {
+            cursor: grabbing !important;
+            user-select: none;
+        }
+
+        /* === Tournament Sheet === */
+        #preview-area,
+        .batch-print-sheet {
+            background-color: #ffffff;
+            box-sizing: border-box;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            color: #111827;
+            font-family: 'Roboto', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+
+        .bracket-container {
+            display: flex;
+            flex-direction: row;
+            align-items: stretch;
+            gap: var(--col-gap);
+            width: max-content;
+            position: relative;
+        }
+
+        .round-col {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-around;
+            width: var(--col-w);
+            flex-shrink: 0;
+            position: relative;
+        }
+        .round-col.qualifier-col {
+            width: calc(var(--col-w) + 14px);
+        }
+
+        .round-header {
+            height: 24px;
+            margin-bottom: 10px;
+            background-color: #e5e7eb;
+            border-bottom: 2px solid #9ca3af;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11.5px;
+            font-weight: 800;
+            color: #1f2937;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            padding: 0 4px;
+            flex-shrink: 0;
+            letter-spacing: 0.01em;
+        }
+
+        .pair-group {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-around;
+            flex: 1;
+            position: relative;
+        }
+
+        .match-wrapper {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex: 1;
+            position: relative;
+        }
+
+        .dummy-spacer-box {
+            width: 100%;
+            height: var(--match-box-h);
+            visibility: hidden;
+        }
+
+        /* Connector lines */
+        .match-wrapper.straight-line::before {
+            content: '';
+            position: absolute;
+            left: calc(var(--col-gap) * -1);
+            top: 50%;
+            width: var(--col-gap);
+            height: 1.5px;
+            background-color: #4b5563;
+            z-index: 1;
+        }
+
+        .match-wrapper.branch-line::before {
+            content: '';
+            position: absolute;
+            left: calc(var(--col-gap) * -0.5);
+            top: 25%;
+            bottom: 25%;
+            width: calc(var(--col-gap) * 0.5);
+            border-top: 1.5px solid #4b5563;
+            border-bottom: 1.5px solid #4b5563;
+            border-right: 1.5px solid #4b5563;
+            transform: translateX(-100%);
+            z-index: 1;
+        }
+        .match-wrapper.branch-line::after {
+            content: '';
+            position: absolute;
+            left: calc(var(--col-gap) * -0.5);
+            top: 50%;
+            width: calc(var(--col-gap) * 0.5);
+            height: 1.5px;
+            background-color: #4b5563;
+            z-index: 1;
+        }
+
+        /* Match Card */
+        .match-box {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            height: var(--match-box-h);
+            position: relative;
+            cursor: pointer;
+            z-index: 2;
+            transition: transform 0.1s ease;
+        }
+        .match-box:hover {
+            filter: drop-shadow(0 0 3px rgba(219, 39, 119, 0.5));
+        }
+
+        .match-label {
+            width: var(--label-w);
+            height: calc(var(--match-box-h) * 0.52);
+            background-color: #4b5563;
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 11px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1.5px solid #000000;
+            border-right: none;
+            flex-shrink: 0;
+            box-sizing: border-box;
+        }
+
+        .main-box-area {
+            display: flex;
+            flex: 1;
+            height: 100%;
+            border: 1.5px solid #000000;
+            background-color: #ffffff;
+            box-sizing: border-box;
+            min-width: 0;
+        }
+
+        .checkbox-container {
+            width: var(--checkbox-w);
+            border-right: 1px solid #000000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .checkbox-square {
+            width: 13px;
+            height: 13px;
+            border: 1.5px solid #4b5563;
+            border-radius: 2px;
+            background-color: #ffffff;
+        }
+
+        .player-slots-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid #000000;
+            min-width: 0;
+        }
+
+        .player-slot {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            padding: 0 var(--player-pad-x);
+            position: relative;
+            min-width: 0;
+            box-sizing: border-box;
+        }
+        .player-slot:first-child {
+            border-bottom: 1px solid #000000;
+        }
+
+        .player-name-text {
+            font-size: var(--player-font);
+            font-weight: 600;
+            color: #000000;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.1;
+            width: 100%;
+        }
+
+        .seed-label {
+            position: absolute;
+            left: 3px;
+            font-size: var(--seed-label-font);
+            font-weight: 700;
+            color: #111827;
+            line-height: 1;
+            pointer-events: none;
+        }
+        .player-slot:first-child .seed-label {
+            top: var(--seed-label-offset);
+        }
+        .player-slot:last-child .seed-label {
+            bottom: var(--seed-label-offset);
+        }
+
+        .score-box-area {
+            width: 24px;
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+        }
+        .score-box {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 900;
+            color: #000000;
+            line-height: 1;
+        }
+        .score-box:first-child {
+            border-bottom: 1px solid #000000;
+        }
+
+        .drop-label-top,
+        .drop-label-bottom {
+            position: absolute;
+            left: calc(var(--label-w) + var(--checkbox-w) + 4px);
+            font-size: var(--drop-label-font);
+            font-weight: 700;
+            color: #111827;
+            white-space: nowrap;
+            line-height: 1;
+            pointer-events: none;
+        }
+        .drop-label-top {
+            top: var(--drop-label-offset);
+        }
+        .drop-label-bottom {
+            bottom: var(--drop-label-offset);
+        }
+
+        /* Stream Station Highlight (B&W print friendly) */
+        .match-box.stream-highlight {
+            outline: 2px dashed #4b5563;
+            outline-offset: 6px;
+            border-radius: 5px;
+        }
+        .stream-badge-tag {
+            position: absolute;
+            top: -19px;
+            right: -4px;
+            display: inline-flex;
+            align-items: stretch;
+            border: 1.5px solid #374151;
+            border-radius: 4px;
+            overflow: hidden;
+            background-color: #ffffff;
+            font-size: 9.5px;
+            font-weight: 800;
+            line-height: 1;
+            z-index: 6;
+            pointer-events: none;
+        }
+        .stream-badge-prefix {
+            background-color: #374151;
+            color: #ffffff;
+            padding: 2px 5px;
+        }
+        .stream-badge-name {
+            color: #000000;
+            padding: 2px 5px;
+            max-width: 155px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Qualifier Nodes */
+        .match-wrapper.qualifier-line::before {
+            content: '';
+            position: absolute;
+            left: calc(var(--col-gap) * -1);
+            top: 50%;
+            width: var(--col-gap);
+            height: 1.5px;
+            background-color: #4b5563;
+        }
+
+        .match-wrapper.qualifier-branch-group {
+            flex-direction: column;
+            gap: var(--qual-branch-gap);
+            position: relative;
+        }
+        .match-wrapper.qualifier-branch-group::before {
+            content: '';
+            position: absolute;
+            left: calc(var(--col-gap) * -1);
+            top: 50%;
+            width: calc(var(--col-gap) * 0.5);
+            height: 1.5px;
+            background-color: #4b5563;
+        }
+        .match-wrapper.qualifier-branch-group::after {
+            content: '';
+            position: absolute;
+            left: calc(var(--col-gap) * -0.5);
+            top: calc(50% - var(--qual-branch-half));
+            height: calc(var(--qual-branch-half) * 2);
+            width: calc(var(--col-gap) * 0.5);
+            border-left: 1.5px solid #4b5563;
+            border-top: 1.5px solid #4b5563;
+            border-bottom: 1.5px solid #4b5563;
+        }
+
+        .qualifier-box {
+            width: 100%;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .qualifier-slot {
+            width: 100%;
+            height: var(--qual-slot-h);
+            border: 1.5px solid #000000;
+            background-color: #ffffff;
+            box-sizing: border-box;
+        }
+        .qual-drop-label-top {
+            position: absolute;
+            left: 3px;
+            top: var(--qual-top-offset);
+            font-size: var(--qual-top-font);
+            font-weight: 700;
+            color: #111827;
+            white-space: nowrap;
+            line-height: 1;
+        }
+        .qual-drop-label-bottom {
+            position: absolute;
+            left: 3px;
+            bottom: var(--qual-bot-offset);
+            font-size: var(--qual-bot-font);
+            font-weight: 800;
+            color: #000000;
+            white-space: nowrap;
+            line-height: 1;
+        }
+
+        /* Check-in Roster Table */
+        .checkin-table {
+            border-collapse: collapse;
+            width: 344px;
+            background-color: #ffffff;
+            border: 1.5px solid #000000;
+            font-size: 12px;
+        }
+        .checkin-table th {
+            background-color: #f3f4f6;
+            border: 1px solid #000000;
+            padding: 4px 6px;
+            font-weight: 800;
+            text-align: center;
+            color: #000000;
+            font-size: 11.5px;
+        }
+        .checkin-table th:first-child {
+            width: 68px;
+        }
+        .checkin-table td {
+            border: 1px solid #9ca3af;
+            padding: 2px 6px;
+            height: 23px;
+            vertical-align: middle;
+        }
+        .checkin-table td:first-child {
+            border-right: 1px solid #000000;
+            text-align: center;
+        }
+        .checkin-cell-inner {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .gamertag-cell-text {
+            display: block;
+            max-width: 262px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-weight: 600;
+            color: #000000;
+            font-size: 12px;
+            line-height: 1.15;
+        }
+
+        /* Rich Draggable Text Box */
+        .draggable-text-box {
+            position: absolute;
+            min-width: 140px;
+            max-width: 960px;
+            border: 1.5px dashed #DB2777;
+            background-color: rgba(255, 255, 255, 0.92);
+            border-radius: 6px;
+            padding: 4px 8px;
+            box-sizing: border-box;
+        }
+        .text-box-controls {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            background-color: #fdf2f8;
+            border-bottom: 1px solid #fbcfe8;
+            margin: -4px -8px 4px -8px;
+            padding: 3px 6px;
+            border-radius: 5px 5px 0 0;
+            font-size: 10.5px;
+            color: #9d174d;
+            cursor: move;
+            user-select: none;
+        }
+        .text-tool-btn {
+            padding: 1px 5px;
+            border: 1px solid #d1d5db;
+            border-radius: 3px;
+            background-color: #ffffff;
+            color: #374151;
+            font-size: 10.5px;
+            cursor: pointer;
+            line-height: 1.2;
+        }
+        .text-tool-btn.active {
+            background-color: #DB2777;
+            border-color: #DB2777;
+            color: #ffffff;
+        }
+        .text-size-input {
+            width: 42px;
+            border: 1px solid #d1d5db;
+            border-radius: 3px;
+            padding: 1px 3px;
+            font-size: 10.5px;
+            text-align: right;
+            color: #111827;
+            background-color: #ffffff;
+        }
+        .draggable-text-content {
+            outline: none;
+            white-space: pre-wrap;
+            word-break: break-word;
+            color: #000000;
+            line-height: 1.35;
+            min-height: 1.4em;
+        }
+
+        /* Clean rendering during export / PDF generation */
+        .exporting .draggable-text-box {
+            border-color: transparent !important;
+            background-color: transparent !important;
+            padding: 0 !important;
+        }
+        .exporting .text-box-controls {
+            display: none !important;
+        }
+        .exporting .match-box:hover {
+            filter: none !important;
+        }
+    </style>
+    <style id="dynamic-print-style"></style>
+</head>
+<body class="bg-gray-200 text-gray-800 h-screen w-screen flex overflow-hidden">
+
+    <!-- Early Maintenance Check -->
+    <script>
+        (function () {
+            const p = window.location.pathname.toLowerCase();
+            const h = window.location.hostname.toLowerCase();
+            const isDev = p.includes('/dev/') || p.endsWith('/dev') || p.includes('bracketprinter-dev') || h.includes('-dev') || h === 'localhost' || h === '127.0.0.1';
+            const stamp = Date.now();
+            const tryUrls = ['../maintenance.json?t=' + stamp, '../../maintenance.json?t=' + stamp, 'maintenance.json?t=' + stamp];
+            (async function checkEarly() {
+                for (const u of tryUrls) {
+                    try {
+                        const res = await fetch(u, { cache: 'no-store' });
+                        if (res.ok) {
+                            const cfg = await res.json();
+                            if (cfg && cfg.enabled && !isDev) {
+                                window.addEventListener('DOMContentLoaded', () => {
+                                    const ov = document.getElementById('maintenance-overlay');
+                                    const t = document.getElementById('maintenance-title-display');
+                                    const m = document.getElementById('maintenance-msg-display');
+                                    const eb = document.getElementById('maintenance-eta-box');
+                                    const ed = document.getElementById('maintenance-eta-display');
+                                    if (t) t.textContent = cfg.title_en || 'Under Maintenance';
+                                    if (m) m.textContent = cfg.message_en || 'Bracket Printer is currently undergoing maintenance and bug fixes.\nPlease check back shortly.';
+                                    if (eb && ed && cfg.eta && cfg.eta.trim()) {
+                                        ed.textContent = cfg.eta.trim();
+                                        eb.classList.remove('hidden');
+                                    }
+                                    if (ov) ov.classList.remove('hidden');
+                                });
+                            }
+                            break;
+                        }
+                    } catch (_) {}
+                }
+            })();
+        })();
+    </script>
+
+    <!-- Left Sidebar Wrapper (Default 490px / Min 315px / Max 630px) -->
+    <div id="sidebar-wrapper" class="h-full bg-white border-r border-gray-300 shadow-lg flex flex-col">
+        <!-- Pink Toggle Button -->
+        <button id="sidebar-toggle-btn" type="button" title="Collapse Settings">≪</button>
+        <!-- Drag Resize Handle -->
+        <div id="sidebar-resizer" title="Drag to resize settings panel"></div>
+
+        <!-- Scrollable Settings Panel (Scrollbar Hidden) -->
+        <aside id="sidebar-panel" class="w-full h-full overflow-y-auto no-scrollbar p-4 flex flex-col gap-3.5 text-sm">
+
+            <!-- Header (Tap logo 5 times for owner maintenance modal) -->
+            <div class="flex flex-col gap-2 shrink-0">
+                <div class="flex items-center justify-between gap-2">
+                    <div id="app-brand-header" class="flex items-center gap-2.5 cursor-pointer select-none" title="Bracket Printer">
+                        <img src="../image/BracketPrinter_logo.png" onerror="this.onerror=null;this.src='../../image/BracketPrinter_logo.png';" alt="Logo" class="w-8 h-8 object-contain">
+                        <h1 class="text-xl font-black tracking-tight text-gray-900">Bracket Printer</h1>
+                    </div>
+                    <button id="open-update-announce-btn" type="button" class="text-[11px] font-bold text-[#DB2777] bg-pink-50 hover:bg-pink-100 border border-pink-200 px-2.5 py-1 rounded-full transition shrink-0">
+                        🔔 Updates
+                    </button>
+                </div>
+
+                <!-- Language Switcher (JP / EN / ES / FR) & User Guide -->
+                <div class="flex items-center gap-2">
+                    <div class="inline-flex items-center bg-gray-100 border border-gray-200 rounded-md p-0.5 text-[11px] font-bold shrink-0" role="group" aria-label="Language Switcher">
+                        <button type="button" data-lang-switch="ja" class="px-2 py-1 rounded text-gray-600 hover:text-[#DB2777] hover:bg-white transition">JP</button>
+                        <button type="button" data-lang-switch="en" class="px-2 py-1 rounded bg-[#DB2777] text-white shadow-sm cursor-default">EN</button>
+                        <button type="button" data-lang-switch="es" disabled title="Español (Coming Soon)" class="px-2 py-1 rounded text-gray-400 cursor-not-allowed">ES</button>
+                        <button type="button" data-lang-switch="fr" disabled title="Français (Coming Soon)" class="px-2 py-1 rounded text-gray-400 cursor-not-allowed">FR</button>
+                    </div>
+                    <a href="../how-to-use.html" target="_blank" rel="noopener noreferrer" class="flex-1 flex items-center justify-center gap-1 py-1.5 px-2.5 bg-pink-50/70 hover:bg-pink-100 text-[#DB2777] border border-pink-200 rounded-md text-xs font-bold transition whitespace-nowrap">
+                        <span>📖 User Guide (JP) ↗</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Tournament Preset & Name -->
+            <div class="bg-white border border-gray-300 rounded-lg p-3 flex flex-col gap-2.5 shadow-sm shrink-0">
+                <div>
+                    <label for="preset-select" class="block text-xs font-bold text-gray-700 mb-1">Tournament Preset (Optional)</label>
+                    <select id="preset-select" class="w-full border border-gray-300 rounded p-1.5 text-xs font-semibold bg-white focus:outline-none focus:border-[#DB2777]">
+                        <option value="">No Preset</option>
+                        <option value="Vic-Seekers">Vic-Seekers</option>
+                        <option value="クロブラ">Kurobra (クロブラ)</option>
+                        <option value="IMPACT MAJOR">IMPACT MAJOR</option>
+                        <option value="テスト用">Test Preset (Pool 6–48 Verification)</option>
+                    </select>
+                </div>
+
+                <!-- Load local .bp preset -->
+                <div>
+                    <button id="load-bp-btn" type="button" class="w-full py-1.5 px-3 bg-white hover:bg-pink-50 text-[#DB2777] border border-pink-300 rounded text-xs font-bold transition">
+                        📂 Load Custom Preset (.bp)
+                    </button>
+                    <input type="file" id="load-bp-input" accept=".bp,.json" class="hidden">
+                    <div id="preset-bp-status" class="hidden"></div>
+                </div>
+
+                <!-- Kurobra Game Selector -->
+                <div id="kurobra-game-wrapper" class="hidden pt-1 border-t border-gray-200">
+                    <label for="kurobra-game-select" class="block text-xs font-bold text-gray-700 mb-1">Game Title (Kurobra)</label>
+                    <select id="kurobra-game-select" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white">
+                        <option value="sp">Smash Ultimate (SP)</option>
+                        <option value="dx">Smash Melee (DX)</option>
+                    </select>
+                </div>
+
+                <!-- Test Preset Format Selector -->
+                <div id="test-preset-format-wrapper" class="hidden pt-1 border-t border-gray-200">
+                    <label for="test-preset-format-select" class="block text-xs font-bold text-gray-700 mb-1">Tournament Format</label>
+                    <select id="test-preset-format-select" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white font-semibold">
+                        <option value="double">Double Elimination</option>
+                        <option value="single">Single Elimination</option>
+                    </select>
+                </div>
+
+                <!-- Tournament Numbering -->
+                <div id="preset-number-wrapper" class="hidden pt-1 border-t border-gray-200">
+                    <label for="preset-number-input" class="block text-xs font-bold text-gray-700 mb-1">Tournament Number (Digits only)</label>
+                    <input type="text" id="preset-number-input" inputmode="numeric" placeholder="e.g. 1" class="w-full border border-gray-300 rounded p-1.5 text-xs font-mono">
+                </div>
+
+                <!-- Tournament Name -->
+                <div class="pt-1 border-t border-gray-200">
+                    <label id="tournament-name-label" for="tournament-name-input" class="block text-xs font-bold text-gray-700 mb-1">Tournament Name (Optional)</label>
+                    <input type="text" id="tournament-name-input" placeholder="e.g. Vic-Seekers #1" class="w-full border border-gray-300 rounded p-1.5 text-xs focus:outline-none focus:border-[#DB2777]">
+                </div>
+            </div>
+
+            <!-- Initial Setup Section -->
+            <div class="bg-white border border-gray-300 rounded-lg p-3 flex flex-col gap-3 shadow-sm shrink-0">
+                <div class="font-bold text-xs text-gray-800 border-b border-gray-200 pb-1.5 flex items-center gap-1.5">
+                    <span>⚙️ Initial Setup</span>
+                </div>
+
+                <!-- 1. Import Entrant Data -->
+                <div class="space-y-2">
+                    <label class="block text-xs font-bold text-gray-800">1. Import Entrant Data (6–48 players per pool)</label>
+                    <p class="text-[11px] font-bold text-gray-600">Fetch via start.gg API</p>
+
+                    <div class="flex items-stretch border border-gray-300 rounded overflow-hidden">
+                        <span class="bg-gray-100 text-gray-700 text-[11px] font-bold px-2.5 flex items-center border-r border-gray-300 shrink-0">start.gg API token</span>
+                        <input type="password" id="startgg-token-input" placeholder="Enter your API token" class="flex-1 min-w-0 px-2 py-1.5 text-xs focus:outline-none">
+                    </div>
+                    <div id="token-error-msg" class="hidden"></div>
+
+                    <div class="flex items-stretch border border-gray-300 rounded overflow-hidden">
+                        <span class="bg-gray-100 text-gray-700 text-[11px] font-bold px-2.5 flex items-center border-r border-gray-300 shrink-0">Bracket URL</span>
+                        <input type="text" id="startgg-url-input" placeholder="e.g. https://www.start.gg/tournament/..." class="flex-1 min-w-0 px-2 py-1.5 text-xs focus:outline-none">
+                    </div>
+                    <div id="url-error-msg" class="hidden"></div>
+
+                    <button id="fetch-startgg-btn" type="button" class="w-full bg-[#DB2777] hover:bg-pink-700 text-white font-bold py-1.5 px-3 rounded text-xs shadow-sm transition">
+                        Fetch Data from start.gg
+                    </button>
+                    <div id="api-status" class="hidden"></div>
+
+                    <div class="flex items-center gap-2 py-0.5">
+                        <div class="h-px bg-gray-200 flex-1"></div>
+                        <span class="text-[11px] text-gray-400 font-bold">OR</span>
+                        <div class="h-px bg-gray-200 flex-1"></div>
+                    </div>
+
+                    <div>
+                        <label for="csv-upload" class="block text-[11px] font-bold text-gray-600 mb-1">Upload Seeding CSV</label>
+                        <input type="file" id="csv-upload" accept=".csv" class="block w-full text-xs text-gray-600 border border-gray-300 rounded cursor-pointer file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-xs file:font-bold file:bg-pink-50 file:text-[#DB2777] hover:file:bg-pink-100">
+                        <div id="csv-status" class="hidden"></div>
+                    </div>
+
+                    <!-- Phase Selector -->
+                    <div id="phase-select-wrapper" class="hidden bg-gray-50 p-2 rounded border border-gray-200">
+                        <label for="phase-select" class="block text-[11px] font-bold text-gray-700 mb-1">Select Phase</label>
+                        <select id="phase-select" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white font-semibold"></select>
+                    </div>
+
+                    <!-- Pool Selector -->
+                    <div id="pool-select-wrapper" class="hidden bg-gray-50 p-2 rounded border border-gray-200">
+                        <label for="pool-select" class="block text-[11px] font-bold text-gray-700 mb-1">Select Pool to Preview</label>
+                        <select id="pool-select" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white font-semibold"></select>
+                    </div>
+                </div>
+
+                <!-- 2. Tournament Format -->
+                <div class="pt-2 border-t border-gray-200">
+                    <label for="elim-format-select" class="block text-xs font-bold text-gray-800 mb-1">2. Tournament Format</label>
+                    <select id="elim-format-select" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white font-semibold">
+                        <option value="">Please select</option>
+                        <option value="double">Double Elimination</option>
+                        <option value="single">Single Elimination</option>
+                    </select>
+                </div>
+
+                <!-- 3. Phase Advancement Count (Up to W8 / L16) -->
+                <div class="pt-2 border-t border-gray-200 space-y-1.5">
+                    <label class="block text-xs font-bold text-gray-800">3. Players Advancing from Phase</label>
+                    <p class="text-[11px] text-gray-500 leading-snug">Select 0 to run the bracket all the way through Grand Final (or Final for Single Elim).</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label for="winners-advance-count" class="block text-[11px] font-bold text-gray-600 mb-0.5">Winners Side</label>
+                            <select id="winners-advance-count" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white font-semibold">
+                                <option value="">Please select</option>
+                                <option value="0">0 (Run to Final)</option>
+                                <option value="1">1 player</option>
+                                <option value="2">2 players</option>
+                                <option value="4">4 players</option>
+                                <option value="8">8 players</option>
+                            </select>
+                        </div>
+                        <div id="losers-advance-wrapper">
+                            <label for="losers-advance-count" class="block text-[11px] font-bold text-gray-600 mb-0.5">Losers Side</label>
+                            <select id="losers-advance-count" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white font-semibold">
+                                <option value="">Please select</option>
+                                <option value="0">0 (Run to Final)</option>
+                                <option value="1">1 player</option>
+                                <option value="2">2 players</option>
+                                <option value="4">4 players</option>
+                                <option value="8">8 players</option>
+                                <option value="16">16 players</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. Base Best-of Format -->
+                <div class="pt-2 border-t border-gray-200 space-y-1.5">
+                    <label for="base-bo-select" class="block text-xs font-bold text-gray-800">4. Base Set Format (Best of)</label>
+                    <select id="base-bo-select" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white font-semibold">
+                        <option value="">Please select</option>
+                        <option value="5">Bo5 / First to 3</option>
+                        <option value="3">Bo3 / First to 2</option>
+                        <option value="custom">Custom (Odd number)</option>
+                    </select>
+                    <div id="custom-bo-container" class="hidden bg-gray-50 p-2 rounded border border-gray-200 space-y-1.5">
+                        <div class="flex gap-1.5">
+                            <input type="number" id="custom-bo-input" min="1" step="2" placeholder="e.g. 7" class="flex-1 border border-gray-300 rounded px-2 py-1 text-xs">
+                            <button id="custom-bo-apply-btn" type="button" class="bg-gray-700 hover:bg-gray-800 text-white text-xs font-bold px-3 py-1 rounded">Check</button>
+                        </div>
+                        <div id="custom-bo-error" class="hidden"></div>
+                        <div id="custom-bo-confirm-area" class="hidden bg-white p-2 rounded border border-pink-200 space-y-1.5 text-xs">
+                            <p id="custom-bo-confirm-text" class="font-bold text-gray-800 whitespace-pre-line"></p>
+                            <div class="flex gap-2">
+                                <button id="custom-bo-confirm-yes" type="button" class="flex-1 bg-[#DB2777] text-white font-bold py-1 rounded text-xs">Confirm</button>
+                                <button id="custom-bo-confirm-no" type="button" class="flex-1 bg-gray-200 text-gray-700 font-bold py-1 rounded text-xs">Reset</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5. Mid-Bracket Set Format Change -->
+                <div class="pt-2 border-t border-gray-200 space-y-1.5">
+                    <label class="block text-xs font-bold text-gray-800">5. Change Best-of Format Mid-Bracket</label>
+                    <div class="flex items-center gap-4 text-xs">
+                        <label class="flex items-center gap-1 cursor-pointer font-semibold">
+                            <input type="radio" name="change-mode" value="no" checked class="accent-[#DB2777]"> No
+                        </label>
+                        <label class="flex items-center gap-1 cursor-pointer font-semibold">
+                            <input type="radio" name="change-mode" value="yes" class="accent-[#DB2777]"> Yes
+                        </label>
+                    </div>
+                    <div id="round-change-container" class="hidden bg-gray-50 p-2.5 rounded border border-gray-200 space-y-2.5 text-xs">
+                        <div class="space-y-1">
+                            <span class="font-bold text-gray-700 block">Winners Side Starting Round</span>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <select id="winners-round-select" class="border border-gray-300 rounded p-1 text-xs bg-white">
+                                    <option value="none">Do not change Winners</option>
+                                </select>
+                                <select id="winners-bo-select" class="border border-gray-300 rounded p-1 text-xs bg-white">
+                                    <option value="5">Bo5 (FT3)</option>
+                                    <option value="3">Bo3 (FT2)</option>
+                                    <option value="custom">Custom</option>
+                                </select>
+                            </div>
+                            <input type="number" id="winners-custom-input" min="1" step="2" placeholder="Odd number (e.g. 7)" class="hidden w-full border border-gray-300 rounded p-1 text-xs mt-1">
+                            <div id="winners-custom-error" class="hidden"></div>
+                        </div>
+
+                        <div id="losers-round-change-block" class="space-y-1 pt-2 border-t border-gray-200">
+                            <span class="font-bold text-gray-700 block">Losers Side Starting Round</span>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <select id="losers-round-select" class="border border-gray-300 rounded p-1 text-xs bg-white">
+                                    <option value="none">Do not change Losers</option>
+                                </select>
+                                <select id="losers-bo-select" class="border border-gray-300 rounded p-1 text-xs bg-white">
+                                    <option value="5">Bo5 (FT3)</option>
+                                    <option value="3">Bo3 (FT2)</option>
+                                    <option value="custom">Custom</option>
+                                </select>
+                            </div>
+                            <input type="number" id="losers-custom-input" min="1" step="2" placeholder="Odd number (e.g. 7)" class="hidden w-full border border-gray-300 rounded p-1 text-xs mt-1">
+                            <div id="losers-custom-error" class="hidden"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 6. Destination Phase Name -->
+                <div class="pt-2 border-t border-gray-200">
+                    <label for="target-phase-input" class="block text-xs font-bold text-gray-800 mb-1">6. Next Phase Name</label>
+                    <input type="text" id="target-phase-input" placeholder="e.g. Day2 / TOP192" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white focus:outline-none focus:border-[#DB2777]">
+                </div>
+            </div>
+
+            <!-- Render & Restore Buttons -->
+            <div class="flex flex-col gap-2 shrink-0">
+                <button id="generate-btn" type="button" disabled class="w-full shrink-0 bg-gray-300 text-gray-500 px-4 py-2 rounded shadow transition font-bold text-sm cursor-not-allowed">
+                    Render Bracket
+                </button>
+                <button id="restore-session-btn" type="button" disabled class="w-full bg-gray-200 text-gray-400 border border-gray-300 px-3 py-1.5 rounded transition font-bold text-xs cursor-not-allowed">
+                    🔄 Restore Previous Session
+                </button>
+                <div id="restore-session-status" class="hidden"></div>
+                <div id="generate-error-msg" class="hidden"></div>
+            </div>
+
+            <!-- Print Options Accordion -->
+            <div class="bg-white border border-gray-300 rounded-lg overflow-hidden shadow-sm shrink-0">
+                <button type="button" class="accordion-toggle w-full px-3 py-2.5 bg-gray-50 hover:bg-gray-100 flex items-center justify-between text-xs font-bold text-gray-800 transition">
+                    <span class="flex items-center gap-1.5">
+                        <span>🖨️ Print Options</span>
+                        <span id="print-rec-status-badge" class="bg-pink-100 text-[#DB2777] border border-pink-200 text-[10px] px-1.5 py-0.5 rounded font-bold">★Recommended</span>
+                    </span>
+                    <span class="accordion-arrow transition-transform duration-150">▼</span>
+                </button>
+                <div class="p-3 flex-col gap-2.5 border-t border-gray-200 text-xs" style="display: none;">
+                    <div class="bg-pink-50/60 border border-pink-200 rounded p-2 text-[11px] text-gray-700 flex flex-col gap-1">
+                        <span id="print-rec-reason-text" class="font-bold text-[#DB2777]">💡 Recommended for 13–24 players</span>
+                        <button id="reset-print-rec-btn" type="button" class="hidden self-start text-[10px] bg-white border border-pink-300 text-[#DB2777] px-2 py-0.5 rounded font-bold hover:bg-pink-100">
+                            ★ Reset to Recommended
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <div class="flex items-center justify-between mb-0.5">
+                                <label for="print-size" class="font-bold text-gray-700 text-[11px]">Paper Size</label>
+                                <span id="rec-size-badge" class="text-[10px] text-[#DB2777] font-bold">★Rec: A3</span>
+                            </div>
+                            <select id="print-size" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white">
+                                <option value="A3" selected>A3 ★Rec</option>
+                                <option value="B4">B4</option>
+                                <option value="A4">A4</option>
+                                <option value="B5">B5</option>
+                                <option value="A5">A5</option>
+                            </select>
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between mb-0.5">
+                                <label for="print-orientation" class="font-bold text-gray-700 text-[11px]">Orientation</label>
+                                <span id="rec-orientation-badge" class="text-[10px] text-[#DB2777] font-bold">★Rec: Landscape</span>
+                            </div>
+                            <select id="print-orientation" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white">
+                                <option value="landscape" selected>Landscape ★Rec</option>
+                                <option value="portrait">Portrait</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="print-margin" class="block font-bold text-gray-700 text-[11px] mb-0.5">Margins</label>
+                        <select id="print-margin" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white">
+                            <option value="standard" selected>Standard (Recommended)</option>
+                            <option value="narrow">Narrow</option>
+                            <option value="wide">Wide</option>
+                        </select>
+                    </div>
+
+                    <label class="flex items-center gap-1.5 pt-1 border-t border-gray-200 cursor-pointer font-semibold text-gray-700">
+                        <input type="checkbox" id="show-phase-name-checkbox" checked class="accent-[#DB2777]">
+                        <span>Show Phase Name in Header</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Drawing Options Accordion -->
+            <div class="bg-white border border-gray-300 rounded-lg overflow-hidden shadow-sm shrink-0">
+                <button type="button" class="accordion-toggle w-full px-3 py-2.5 bg-gray-50 hover:bg-gray-100 flex items-center justify-between text-xs font-bold text-gray-800 transition">
+                    <span>🎨 Drawing Options (Logo, Text, DQ/Stream)</span>
+                    <span class="accordion-arrow transition-transform duration-150">▼</span>
+                </button>
+                <div class="p-3 flex-col gap-3 border-t border-gray-200 text-xs" style="display: none;">
+                    <!-- Logo Upload -->
+                    <div class="space-y-1.5">
+                        <label for="logo-upload" class="block font-bold text-gray-700">🖼️ Bottom-Right Logo (Monochrome PNG only)</label>
+                        <input type="file" id="logo-upload" accept="image/png" class="block w-full text-xs text-gray-600 border border-gray-300 rounded cursor-pointer file:mr-2 file:py-1 file:px-2.5 file:border-0 file:text-xs file:font-bold file:bg-pink-50 file:text-[#DB2777]">
+                        <div id="logo-status" class="hidden"></div>
+                        <button id="clear-logo-btn" type="button" class="hidden text-[11px] text-red-600 hover:underline font-bold">× Remove Logo</button>
+                    </div>
+
+                    <!-- Text Box -->
+                    <div class="pt-2 border-t border-gray-200 space-y-1.5">
+                        <label class="block font-bold text-gray-700">📝 Custom Text Box (Rich Formatting)</label>
+                        <button id="add-text-btn" type="button" class="w-full bg-gray-800 hover:bg-gray-900 text-white font-bold py-1.5 px-3 rounded text-xs transition">
+                            + Add Text Box
+                        </button>
+                        <div id="text-box-status" class="hidden"></div>
+                    </div>
+
+                    <!-- Active DQ / Stream Matches Summary -->
+                    <div class="pt-2 border-t border-gray-200 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-gray-700">📋 Active DQ & Stream Matches</span>
+                            <span id="match-overrides-count-badge" class="bg-gray-200 text-gray-700 text-[10px] font-bold px-1.5 py-0.5 rounded">0</span>
+                        </div>
+                        <div id="match-overrides-summary-list" class="max-h-36 overflow-y-auto bg-gray-50 border border-gray-200 rounded p-2 flex flex-col gap-1">
+                            <p class="text-[10px] text-gray-400">No DQ or Stream matches configured</p>
+                        </div>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button id="clear-dq-overrides-btn" type="button" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold py-1 px-2 rounded text-[11px] transition">
+                                🚫 Reset DQs
+                            </button>
+                            <button id="clear-stream-overrides-btn" type="button" class="bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-300 font-bold py-1 px-2 rounded text-[11px] transition">
+                                📺 Reset Streams
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Export & Save Preset Buttons -->
+            <div class="flex flex-col gap-2 pt-1 pb-4 shrink-0">
+                <button id="export-btn" type="button" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded shadow text-xs transition">
+                    Save as Image (.jpg)
+                </button>
+                <button id="export-pdf-btn" type="button" class="w-full bg-[#FA8534] hover:bg-orange-600 text-white font-bold py-2 px-4 rounded shadow text-xs transition">
+                    Export Current Pool as PDF
+                </button>
+                <button id="export-all-pdf-btn" type="button" class="w-full bg-[#DB2777] hover:bg-pink-700 text-white font-bold py-2 px-4 rounded shadow text-xs transition">
+                    Export All Pools as Single PDF
+                </button>
+                <div id="export-error-msg" class="hidden"></div>
+
+                <div class="pt-2 border-t border-gray-200 mt-1">
+                    <button id="save-bp-btn" type="button" class="w-full bg-white hover:bg-gray-100 text-gray-700 border border-gray-300 font-bold py-1.5 px-3 rounded text-xs transition">
+                        💾 Save Custom Preset (.bp)
+                    </button>
+                </div>
+            </div>
+
+        </aside>
+    </div>
+
+    <!-- Right Main Preview Area -->
+    <main class="flex-1 h-full flex flex-col min-w-0 bg-gray-200 relative overflow-hidden">
+        <!-- Dev Maintenance Banner -->
+        <div id="dev-maintenance-banner" class="hidden bg-amber-500 text-white px-4 py-1.5 text-xs font-bold flex items-center justify-between shadow z-20 shrink-0">
+            <span>⚠️ Public site is currently in [MAINTENANCE MODE ON] (Bypassed in Dev environment)</span>
+            <button id="dev-banner-open-admin-btn" type="button" class="bg-white/20 hover:bg-white/30 px-2.5 py-0.5 rounded text-[11px] font-bold">
+                Open Admin Panel
+            </button>
+        </div>
+
+        <!-- Zoom Control Bar -->
+        <div class="bg-white/95 border-b border-gray-300 px-4 py-2 pl-12 flex items-center justify-between gap-4 shrink-0 z-10 shadow-sm text-xs">
+            <div class="flex items-center gap-2 text-gray-600 font-semibold">
+                <span class="hidden sm:inline">💡 Click any match card to set DQ / Stream station • Drag background to pan</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <span class="font-bold text-gray-600">Zoom:</span>
+                <input type="range" id="zoom-slider" min="20" max="150" value="60" class="w-24 sm:w-32 accent-[#DB2777] cursor-pointer">
+                <span id="zoom-value" class="font-mono font-bold w-10 text-right text-gray-800">60%</span>
+                <button id="zoom-fit-btn" type="button" class="bg-gray-100 hover:bg-gray-200 border border-gray-300 px-2 py-1 rounded font-bold text-gray-700">Fit</button>
+                <button id="zoom-reset-btn" type="button" class="bg-gray-100 hover:bg-gray-200 border border-gray-300 px-2 py-1 rounded font-bold text-gray-700">100%</button>
+            </div>
+        </div>
+
+        <!-- Scrollable Preview Viewport (Scrollbar Hidden) -->
+        <div id="preview-viewport" class="flex-1 overflow-auto no-scrollbar p-6 flex items-start justify-start">
+            <div id="preview-scale-wrapper" style="transform-origin: top left;">
+                <div id="preview-area" class="shadow-xl border border-gray-300" style="width: 1400px; min-height: 990px; padding: 12px 14px;">
+
+                    <!-- Empty State Placeholder -->
+                    <div id="preview-placeholder" class="flex-1 flex flex-col items-center justify-center text-gray-400 select-none py-32">
+                        <p class="text-xl font-black text-gray-500">⚠️ No Preview Available</p>
+                        <p class="text-sm font-semibold mt-2 text-gray-400">Complete Initial Setup and click "Render Bracket"</p>
+                    </div>
+
+                    <!-- Sheet Header -->
+                    <div id="preview-header" class="hidden border-b-2 border-gray-800 pb-1.5 mb-2.5 flex justify-between items-end shrink-0">
+                        <div>
+                            <h2 id="pool-title" class="text-2xl font-bold text-gray-900"></h2>
+                            <p id="pool-subtitle" class="text-sm text-gray-600 font-medium"></p>
+                        </div>
+                        <div class="text-right text-xs text-gray-600 leading-snug font-medium">
+                            <p>https://tesnoo.github.io/BracketPrinter/</p>
+                            <p>Contact: @Tesnoo_ssb</p>
+                        </div>
+                    </div>
+
+                    <!-- Bracket & Roster Body -->
+                    <div id="main-sheet-body" class="hidden flex-1 flex flex-col relative w-full">
+                        <div id="bracket-container" class="flex flex-col justify-between w-full"></div>
+                        <div id="checkin-roster-container" class="absolute top-0 right-0 z-10"></div>
+                    </div>
+
+                    <!-- Bottom-Right Logo Container -->
+                    <div id="logo-display-container" class="hidden absolute z-20 pointer-events-none"></div>
+
+                    <!-- Custom Draggable Text Layer -->
+                    <div id="custom-texts-layer" class="absolute inset-0 z-30 pointer-events-none"></div>
+
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Hidden Batch PDF Rendering Container -->
+    <div id="batch-print-container" class="hidden"></div>
+
+    <!-- Match Edit Modal (DQ & Stream Station) -->
+    <div id="match-edit-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-md overflow-hidden">
+            <div class="bg-gray-800 text-white px-4 py-3 flex items-center justify-between">
+                <h3 id="modal-match-title" class="font-bold text-sm">Match Settings</h3>
+                <button id="modal-close-btn" type="button" class="text-gray-300 hover:text-white font-bold text-lg leading-none">×</button>
+            </div>
+            <div class="p-4 space-y-4 text-xs">
+                <div class="space-y-2">
+                    <p class="font-bold text-gray-800">🚫 Pre-confirmed DQ</p>
+                    <div class="bg-gray-50 border border-gray-200 rounded-lg p-3 space-y-2">
+                        <label class="flex items-center justify-between cursor-pointer border-b border-gray-200 pb-2">
+                            <span id="modal-p1-label" class="font-semibold text-gray-800 truncate pr-2">Top (Player 1)</span>
+                            <span class="flex items-center gap-1.5 text-red-600 font-bold shrink-0">
+                                <input type="checkbox" id="modal-p1-dq" class="accent-red-600 w-4 h-4"> DQ
+                            </span>
+                        </label>
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <span id="modal-p2-label" class="font-semibold text-gray-800 truncate pr-2">Bottom (Player 2)</span>
+                            <span class="flex items-center gap-1.5 text-red-600 font-bold shrink-0">
+                                <input type="checkbox" id="modal-p2-dq" class="accent-red-600 w-4 h-4"> DQ
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="space-y-2 pt-2 border-t border-gray-200">
+                    <p class="font-bold text-gray-800">📺 Stream Station Label</p>
+                    <div class="bg-gray-50 border border-gray-200 rounded-lg p-3 space-y-2">
+                        <label class="flex items-center gap-2 cursor-pointer font-bold text-gray-800">
+                            <input type="checkbox" id="modal-stream-enable" class="accent-[#DB2777] w-4 h-4">
+                            <span>Mark this match as a Stream match</span>
+                        </label>
+                        <div>
+                            <label for="modal-stream-channel" class="block text-[11px] font-bold text-gray-600 mb-1">Stream Channel Name (Optional)</label>
+                            <input type="text" id="modal-stream-channel" placeholder="e.g. East Geek Smash" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white">
+                        </div>
+                        <div id="modal-stream-suggestions" class="flex flex-wrap gap-1 pt-1"></div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2 border-t border-gray-200">
+                    <button id="modal-cancel-btn" type="button" class="px-4 py-1.5 rounded border border-gray-300 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold">Cancel</button>
+                    <button id="modal-save-btn" type="button" class="px-4 py-1.5 rounded bg-[#DB2777] hover:bg-pink-700 text-white font-bold shadow">Apply</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Maintenance Overlay -->
+    <div id="maintenance-overlay" class="hidden fixed inset-0 bg-gray-900/95 z-[100] flex items-center justify-center p-6 text-center">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-8 space-y-5">
+            <div class="flex justify-center">
+                <img src="../image/BracketPrinter_logo.png" onerror="this.onerror=null;this.src='../../image/BracketPrinter_logo.png';" alt="Bracket Printer" class="w-16 h-16 object-contain">
+            </div>
+            <div class="space-y-2">
+                <span class="inline-block bg-pink-100 text-[#DB2777] text-xs font-black px-3 py-1 rounded-full">MAINTENANCE</span>
+                <h2 id="maintenance-title-display" class="text-2xl font-black text-gray-900">Under Maintenance</h2>
+            </div>
+            <p id="maintenance-msg-display" class="text-sm text-gray-600 whitespace-pre-line leading-relaxed">
+                Bracket Printer is currently undergoing maintenance and bug fixes.
+                Please check back shortly.
+            </p>
+            <div id="maintenance-eta-box" class="hidden bg-pink-50 border border-pink-200 rounded-lg p-3 text-xs">
+                <span class="font-bold text-gray-600">Estimated Recovery:</span>
+                <span id="maintenance-eta-display" class="font-black text-[#DB2777] ml-1"></span>
+            </div>
+            <div class="pt-3 border-t border-gray-100 flex flex-col items-center gap-2">
+                <a href="https://x.com/Tesnoo_ssb" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-[#DB2777] hover:underline">
+                    Latest updates on X (@Tesnoo_ssb) ↗
+                </a>
+                <p id="maintenance-secret-trigger" class="text-[10px] text-gray-300 select-none cursor-default mt-2">
+                    Bracket Printer System
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Owner-only Maintenance Admin Modal (GitHub API) -->
+    <div id="maintenance-admin-modal" class="hidden fixed inset-0 bg-black/60 z-[120] flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-md overflow-hidden">
+            <div class="bg-gray-900 text-white px-4 py-3 flex items-center justify-between">
+                <h3 class="font-bold text-sm">🔐 Maintenance Control (Owner Only)</h3>
+                <button id="maint-admin-close-btn" type="button" class="text-gray-400 hover:text-white font-bold text-lg leading-none">×</button>
+            </div>
+            <div class="p-4 space-y-3 text-xs">
+                <p class="text-[11px] text-gray-500 leading-relaxed">
+                    Updates <code>maintenance.json</code> directly via GitHub repository write permissions.
+                </p>
+                <div>
+                    <label for="maint-github-token" class="block font-bold text-gray-700 mb-1">GitHub Personal Access Token</label>
+                    <input type="password" id="maint-github-token" placeholder="github_pat_... or ghp_..." class="w-full border border-gray-300 rounded p-1.5 text-xs">
+                </div>
+                <div>
+                    <label for="maint-github-repo" class="block font-bold text-gray-700 mb-1">Target Repository</label>
+                    <input type="text" id="maint-github-repo" value="Tesnoo/BracketPrinter" class="w-full border border-gray-300 rounded p-1.5 text-xs font-mono">
+                </div>
+                <div class="pt-2 border-t border-gray-200">
+                    <label class="flex items-center gap-2 cursor-pointer font-bold text-red-600 bg-red-50 border border-red-200 rounded p-2.5">
+                        <input type="checkbox" id="maint-enable-checkbox" class="accent-red-600 w-4 h-4">
+                        <span>Enable Maintenance Mode (Lock public site)</span>
+                    </label>
+                </div>
+                <div>
+                    <label for="maint-title-input" class="block font-bold text-gray-700 mb-1">Heading Title</label>
+                    <input type="text" id="maint-title-input" class="w-full border border-gray-300 rounded p-1.5 text-xs">
+                </div>
+                <div>
+                    <label for="maint-message-input" class="block font-bold text-gray-700 mb-1">Display Message</label>
+                    <textarea id="maint-message-input" rows="3" class="w-full border border-gray-300 rounded p-1.5 text-xs"></textarea>
+                </div>
+                <div>
+                    <label for="maint-eta-input" class="block font-bold text-gray-700 mb-1">Estimated Recovery Time (Optional)</label>
+                    <input type="text" id="maint-eta-input" placeholder="e.g. Today ~21:00 JST" class="w-full border border-gray-300 rounded p-1.5 text-xs">
+                </div>
+                <div id="maint-admin-status" class="hidden"></div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-gray-200">
+                    <button id="maint-admin-cancel-btn" type="button" class="px-3 py-1.5 rounded border border-gray-300 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold">Close</button>
+                    <button id="maint-admin-save-btn" type="button" class="px-4 py-1.5 rounded bg-[#DB2777] hover:bg-pink-700 text-white font-bold shadow">Push to GitHub</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Periodic Update Announcement Toast -->
+    <div id="update-announce-toast" class="hidden fixed bottom-5 right-5 z-[90] max-w-sm w-[calc(100%-2.5rem)] bg-white border-2 border-[#DB2777] rounded-xl shadow-2xl p-4 text-xs">
+        <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+                <span class="bg-[#DB2777] text-white text-[10px] font-black px-2 py-0.5 rounded-full">UPDATE</span>
+                <span id="toast-update-version" class="font-bold text-gray-500 text-[11px]"></span>
+            </div>
+            <button id="toast-update-close-btn" type="button" class="text-gray-400 hover:text-gray-700 font-bold text-base leading-none">×</button>
+        </div>
+        <p id="toast-update-title" class="font-black text-gray-900 text-sm mt-1.5"></p>
+        <p id="toast-update-msg" class="text-gray-600 mt-1 leading-relaxed"></p>
+        <div class="flex justify-end gap-2 mt-3">
+            <button id="toast-update-detail-btn" type="button" class="bg-[#DB2777] hover:bg-pink-700 text-white font-bold px-3 py-1.5 rounded shadow-sm transition">
+                View Details
+            </button>
+        </div>
+    </div>
+
+    <!-- Update Details Modal -->
+    <div id="update-announce-modal" class="hidden fixed inset-0 bg-black/50 z-[95] flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-md overflow-hidden">
+            <div class="bg-[#DB2777] text-white px-4 py-3 flex items-center justify-between">
+                <h3 id="modal-update-title" class="font-bold text-sm flex items-center gap-1.5">🔔 Update Notes</h3>
+                <button id="modal-update-close-btn" type="button" class="text-white/80 hover:text-white font-bold text-lg leading-none">×</button>
+            </div>
+            <div class="p-5 space-y-3 text-xs text-gray-700">
+                <div class="flex items-center justify-between border-b border-gray-100 pb-2">
+                    <span id="modal-update-version" class="font-black text-[#DB2777]">ver 1.0.0</span>
+                    <span id="modal-update-date" class="text-gray-400 font-semibold"></span>
+                </div>
+                <p id="modal-update-message" class="whitespace-pre-line leading-relaxed"></p>
+                <div id="modal-update-highlights-box" class="bg-pink-50/70 border border-pink-200 rounded-lg p-3.5 space-y-2">
+                    <p class="font-bold text-gray-900 text-[11px]">✨ What's New</p>
+                    <ul id="modal-update-highlights" class="list-disc list-outside pl-5 space-y-1.5 text-gray-700 leading-relaxed"></ul>
+                </div>
+                <div class="flex justify-end pt-2 border-t border-gray-100">
+                    <button id="modal-update-ok-btn" type="button" class="bg-gray-800 hover:bg-gray-900 text-white font-bold px-4 py-1.5 rounded">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Shared Bracket Engine & Main App Logic -->
+    <script src="../bracket-engine.js"></script>
+    <script src="../app.js"></script>
+
+    <!-- Language Switcher & Update Announcement Script -->
+    <script>
+        (function () {
+            document.querySelectorAll('[data-lang-switch]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (btn.disabled) return;
+                    const targetLang = btn.getAttribute('data-lang-switch');
+                    const currentLang = (document.documentElement.lang || 'ja').toLowerCase().startsWith('en') ? 'en' : 'ja';
+                    if (targetLang === currentLang) return;
+
+                    const isFileProtocol = window.location.protocol === 'file:';
+                    let dirPath = window.location.pathname.replace(/\/index\.html$/i, '/');
+                    if (!dirPath.endsWith('/')) dirPath += '/';
+                    const baseDir = dirPath.replace(/\/(en|es|fr)\/$/i, '/');
+
+                    if (targetLang === 'ja') {
+                        window.location.href = isFileProtocol ? (baseDir + 'index.html') : baseDir;
+                    } else {
+                        window.location.href = isFileProtocol ? (baseDir + targetLang + '/index.html') : (baseDir + targetLang + '/');
+                    }
+                });
+            });
+
+            function renderSimpleMarkdown(rawText) {
+                const escaped = String(rawText || '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+                return escaped
+                    .replace(/\*\*(.+?)\*\*/g, '<strong class="font-bold text-gray-900">$1</strong>')
+                    .replace(/`([^`]+)`/g, '<code class="bg-white/90 border border-pink-200 text-[#DB2777] px-1 py-0.5 rounded font-mono text-[10.5px]">$1</code>')
+                    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-[#DB2777] underline font-bold">$1</a>');
+            }
+
+            let latestUpdateData = null;
+            let announceTimerId = null;
+
+            const toastEl = document.getElementById('update-announce-toast');
+            const toastVerEl = document.getElementById('toast-update-version');
+            const toastTitleEl = document.getElementById('toast-update-title');
+            const toastMsgEl = document.getElementById('toast-update-msg');
+            const toastCloseBtn = document.getElementById('toast-update-close-btn');
+            const toastDetailBtn = document.getElementById('toast-update-detail-btn');
+
+            const modalEl = document.getElementById('update-announce-modal');
+            const modalTitleEl = document.getElementById('modal-update-title');
+            const modalVerEl = document.getElementById('modal-update-version');
+            const modalDateEl = document.getElementById('modal-update-date');
+            const modalMsgEl = document.getElementById('modal-update-message');
+            const modalHighlightsBox = document.getElementById('modal-update-highlights-box');
+            const modalHighlightsEl = document.getElementById('modal-update-highlights');
+            const modalCloseBtn = document.getElementById('modal-update-close-btn');
+            const modalOkBtn = document.getElementById('modal-update-ok-btn');
+            const headerOpenBtn = document.getElementById('open-update-announce-btn');
+
+            function populateModal(info) {
+                if (!info) return;
+                const title = info.title_en || info.title || 'Bracket Printer Update';
+                const message = info.message_en || info.message || '';
+                const highlights = Array.isArray(info.highlights_en) && info.highlights_en.length > 0
+                    ? info.highlights_en
+                    : (Array.isArray(info.highlights) ? info.highlights : []);
+
+                modalTitleEl.textContent = '🔔 ' + title;
+                modalVerEl.textContent = 'ver ' + (info.latestVersion || '1.0.0');
+                modalDateEl.textContent = info.releasedAt ? ('Released: ' + info.releasedAt) : '';
+                modalMsgEl.innerHTML = renderSimpleMarkdown(message).replace(/\n/g, '<br>');
+                modalHighlightsEl.innerHTML = '';
+
+                if (highlights.length > 0) {
+                    highlights.forEach(item => {
+                        const cleanItem = String(item || '').replace(/^\s*[-*•・]\s+/, '');
+                        const li = document.createElement('li');
+                        li.innerHTML = renderSimpleMarkdown(cleanItem);
+                        modalHighlightsEl.appendChild(li);
+                    });
+                    modalHighlightsBox.classList.remove('hidden');
+                } else {
+                    modalHighlightsBox.classList.add('hidden');
+                }
+            }
+
+            function showToast(info) {
+                if (!info || !info.announceEnabled || !toastEl) return;
+                toastVerEl.textContent = 'ver ' + (info.latestVersion || '');
+                toastTitleEl.textContent = info.title_en || info.title || 'Latest Update';
+                toastMsgEl.textContent = info.shortMessage_en || info.shortMessage || info.message_en || info.message || '';
+                toastEl.classList.remove('hidden');
+            }
+
+            async function fetchVersionInfo(shouldShowToast) {
+                const stamp = Date.now();
+                const urls = ['../version.json?t=' + stamp, '../../version.json?t=' + stamp, 'version.json?t=' + stamp];
+                for (const u of urls) {
+                    try {
+                        const res = await fetch(u, { cache: 'no-store' });
+                        if (res.ok) {
+                            const info = await res.json();
+                            latestUpdateData = info;
+                            populateModal(info);
+                            if (shouldShowToast && info.announceEnabled) {
+                                showToast(info);
+                            }
+                            const intervalMin = Math.max(5, Number(info.repeatIntervalMinutes) || 30);
+                            if (!announceTimerId) {
+                                announceTimerId = setInterval(() => fetchVersionInfo(true), intervalMin * 60 * 1000);
+                            }
+                            return info;
+                        }
+                    } catch (_) {}
+                }
+                return null;
+            }
+
+            if (toastCloseBtn) toastCloseBtn.addEventListener('click', () => toastEl.classList.add('hidden'));
+            if (toastDetailBtn) {
+                toastDetailBtn.addEventListener('click', () => {
+                    toastEl.classList.add('hidden');
+                    if (latestUpdateData) populateModal(latestUpdateData);
+                    modalEl.classList.remove('hidden');
+                });
+            }
+            if (headerOpenBtn) {
+                headerOpenBtn.addEventListener('click', async () => {
+                    if (!latestUpdateData) await fetchVersionInfo(false);
+                    if (latestUpdateData) {
+                        populateModal(latestUpdateData);
+                        modalEl.classList.remove('hidden');
+                    }
+                });
+            }
+            if (modalCloseBtn) modalCloseBtn.addEventListener('click', () => modalEl.classList.add('hidden'));
+            if (modalOkBtn) modalOkBtn.addEventListener('click', () => modalEl.classList.add('hidden'));
+            if (modalEl) {
+                modalEl.addEventListener('click', (e) => {
+                    if (e.target === modalEl) modalEl.classList.add('hidden');
+                });
+            }
+
+            window.addEventListener('DOMContentLoaded', () => {
+                setTimeout(() => fetchVersionInfo(true), 2500);
+            });
+        })();
+    </script>
+</body>
+</html>
