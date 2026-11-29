@@ -1911,7 +1911,8 @@ function buildBracketSheetContent(poolName, bracketContainerEl, rosterContainerE
         if (isStreamEnabled) {
             rec.matchBox.classList.add('stream-highlight');
             const badge = createElement('div', 'stream-badge-tag');
-            const prefixSpan = createElement('span', 'stream-badge-prefix', '配信');
+            const isEnPage = (document.documentElement.lang || 'ja').toLowerCase().startsWith('en');
+            const prefixSpan = createElement('span', 'stream-badge-prefix', isEnPage ? 'Stream' : '配信');
             badge.appendChild(prefixSpan);
             if (streamChannel) {
                 const nameSpan = createElement('span', 'stream-badge-name', streamChannel);
