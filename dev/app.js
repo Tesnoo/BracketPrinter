@@ -2828,36 +2828,6 @@ logoUpload.addEventListener('change', (e) => {
                 return;
             }
 
-            const checkCanvas = document.createElement('canvas');
-            checkCanvas.width = origW;
-            checkCanvas.height = origH;
-            const checkCtx = checkCanvas.getContext('2d');
-            checkCtx.drawImage(img, 0, 0);
-
-            const imageData = checkCtx.getImageData(0, 0, origW, origH).data;
-            let isMonochrome = true;
-
-            for (let i = 0; i < imageData.length; i += 4) {
-                const a = imageData[i + 3];
-                if (a < 16) continue;
-
-                const r = imageData[i];
-                const g = imageData[i + 1];
-                const b = imageData[i + 2];
-
-                const maxDiff = Math.max(Math.abs(r - g), Math.abs(g - b), Math.abs(b - r));
-                if (maxDiff > LOGO_COLOR_TOLERANCE) {
-                    isMonochrome = false;
-                    break;
-                }
-            }
-
-            if (!isMonochrome) {
-                showInlineError(logoStatus, 'カラー画像は使用できません。白黒（モノクロ・グレースケール）のPNGファイルのみ対応しています。');
-                logoUpload.value = '';
-                return;
-            }
-
             const scale = origH > MAX_LOGO_HEIGHT ? (MAX_LOGO_HEIGHT / origH) : 1;
             const targetW = Math.max(1, Math.round(origW * scale));
             const targetH = Math.max(1, Math.round(origH * scale));
