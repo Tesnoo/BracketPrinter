@@ -1264,22 +1264,35 @@ if (csvUpload) {
 
 // === start.gg API 連携 ===
 async function callStartggGraphQL(token, query, variables = {}) {
-    const res = await fetch('https://api.start.gg/gql/alpha', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ query, variables })
-    });
-    if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
+    const maxRetries = 3;
+    for (let attempt = 0; attempt < maxRetries; attempt++) {
+        const res = await fetch('https://api.start.gg/gql/alpha', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ query, variables })
+        });
+        if (res.status === 429 && attempt < maxRetries - 1) {
+            await new Promise(r => setTimeout(r, 1500 * (attempt + 1)));
+            continue;
+        }
+        if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+        }
+        const json = await res.json();
+        if (json.errors && json.errors.length > 0) {
+            const msg = json.errors[0].message || 'GraphQL Error';
+            if (/rate limit/i.test(msg) && attempt < maxRetries - 1) {
+                await new Promise(r => setTimeout(r, 1500 * (attempt + 1)));
+                continue;
+            }
+            throw new Error(msg);
+        }
+        return json.data;
     }
-    const json = await res.json();
-    if (json.errors && json.errors.length > 0) {
-        throw new Error(json.errors[0].message || 'GraphQL Error');
-    }
-    return json.data;
+    throw new Error('Request failed after retries');
 }
 
 function parseStartggBracketUrl(rawUrl) {
@@ -1294,8 +1307,231 @@ function parseStartggBracketUrl(rawUrl) {
     };
 }
 
+async function fetchPhaseGroupsListFromStartgg(token, phaseId) {
+    const allGroups = [];
+    let page = 1;
+    let totalPages = 1;
+    const query = `
+        query GetPhaseGroupsList($phaseId: ID!, $page: Int!) {
+            phase(id: $phaseId) {
+                id
+                phaseGroups(query: { page: $page, perPage: 64 }) {
+                    pageInfo {
+                        totalPages
+                    }
+                    nodes {
+                        id
+                        displayIdentifier
+                        bracketType
+                    }
+                }
+            }
+        }
+    `;
+    while (page <= totalPages) {
+        const data = await callStartggGraphQL(token, query, { phaseId: Number(phaseId), page });
+        const pg = data?.phase?.phaseGroups;
+        if (!pg) break;
+        if (Array.isArray(pg.nodes)) allGroups.push(...pg.nodes);
+        totalPages = pg.pageInfo?.totalPages || 1;
+        page++;
+    }
+    return allGroups;
+}
+
+async function fetchPhaseGroupSetsPage(token, groupId, page, perPage = 40) {
+    const query = `
+        query GetPhaseGroupSetsPage($groupId: ID!, $page: Int!, $perPage: Int!) {
+            phaseGroup(id: $groupId) {
+                id
+                sets(page: $page, perPage: $perPage, sortType: STANDARD) {
+                    pageInfo {
+                        totalPages
+                    }
+                    nodes {
+                        id
+                        identifier
+                        winnerId
+                        displayScore
+                        stream {
+                            streamName
+                        }
+                        slots {
+                            entrant {
+                                id
+                            }
+                            standing {
+                                stats {
+                                    score {
+                                        value
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    `;
+    const data = await callStartggGraphQL(token, query, {
+        groupId: Number(groupId),
+        page,
+        perPage
+    });
+    return data?.phaseGroup?.sets || { pageInfo: { totalPages: 1 }, nodes: [] };
+}
+
+async function fetchSinglePhaseGroupDetails(token, groupId) {
+    const combinedQuery = `
+        query GetSinglePhaseGroup($groupId: ID!) {
+            phaseGroup(id: $groupId) {
+                id
+                displayIdentifier
+                bracketType
+                progressionsOut {
+                    id
+                    originOrder
+                    originPlacement
+                    placeholderName
+                }
+                seeds(query: { page: 1, perPage: 50 }) {
+                    pageInfo {
+                        total
+                    }
+                    nodes {
+                        id
+                        seedNum
+                        entrant {
+                            id
+                            name
+                            participants {
+                                gamerTag
+                                prefix
+                            }
+                        }
+                    }
+                }
+                sets(page: 1, perPage: 40, sortType: STANDARD) {
+                    pageInfo {
+                        totalPages
+                    }
+                    nodes {
+                        id
+                        identifier
+                        winnerId
+                        displayScore
+                        stream {
+                            streamName
+                        }
+                        slots {
+                            entrant {
+                                id
+                            }
+                            standing {
+                                stats {
+                                    score {
+                                        value
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    `;
+
+    try {
+        const data = await callStartggGraphQL(token, combinedQuery, { groupId: Number(groupId) });
+        const gData = data?.phaseGroup;
+        if (!gData) return null;
+
+        const allSets = Array.isArray(gData.sets?.nodes) ? [...gData.sets.nodes] : [];
+        const totalSetPages = gData.sets?.pageInfo?.totalPages || 1;
+        for (let p = 2; p <= totalSetPages; p++) {
+            const extraSets = await fetchPhaseGroupSetsPage(token, groupId, p, 40);
+            if (Array.isArray(extraSets.nodes)) allSets.push(...extraSets.nodes);
+        }
+
+        return {
+            id: gData.id,
+            displayIdentifier: gData.displayIdentifier,
+            bracketType: gData.bracketType,
+            progressionsOut: gData.progressionsOut || [],
+            seedTotal: gData.seeds?.pageInfo?.total || 0,
+            seedNodes: gData.seeds?.nodes || [],
+            setNodes: allSets
+        };
+    } catch (err) {
+        // 万が一単一リクエストでも complexity 超過した場合は seeds と sets を完全分離して取得
+        if (!/complexity/i.test(String(err?.message || ''))) {
+            throw err;
+        }
+        const seedsOnlyQuery = `
+            query GetPhaseGroupSeedsOnly($groupId: ID!) {
+                phaseGroup(id: $groupId) {
+                    id
+                    displayIdentifier
+                    bracketType
+                    progressionsOut {
+                        id
+                        originOrder
+                        originPlacement
+                        placeholderName
+                    }
+                    seeds(query: { page: 1, perPage: 50 }) {
+                        pageInfo {
+                            total
+                        }
+                        nodes {
+                            id
+                            seedNum
+                            entrant {
+                                id
+                                name
+                                participants {
+                                    gamerTag
+                                    prefix
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        `;
+        const sData = await callStartggGraphQL(token, seedsOnlyQuery, { groupId: Number(groupId) });
+        const gData = sData?.phaseGroup;
+        if (!gData) return null;
+
+        const allSets = [];
+        let page = 1;
+        let totalPages = 1;
+        while (page <= totalPages) {
+            const setPage = await fetchPhaseGroupSetsPage(token, groupId, page, 25);
+            if (Array.isArray(setPage.nodes)) allSets.push(...setPage.nodes);
+            totalPages = setPage.pageInfo?.totalPages || 1;
+            page++;
+        }
+
+        return {
+            id: gData.id,
+            displayIdentifier: gData.displayIdentifier,
+            bracketType: gData.bracketType,
+            progressionsOut: gData.progressionsOut || [],
+            seedTotal: gData.seeds?.pageInfo?.total || 0,
+            seedNodes: gData.seeds?.nodes || [],
+            setNodes: allSets
+        };
+    }
+}
+
 async function fetchPhaseDetailsFromStartgg(token, phaseObj, targetGroupId = null) {
-    const groups = (phaseObj.phaseGroups?.nodes || []).slice();
+    let groups = Array.isArray(phaseObj.phaseGroups?.nodes) ? phaseObj.phaseGroups.nodes.slice() : [];
+    if (groups.length === 0) {
+        showInlineInfo(apiStatus, t('⏳ プール一覧を取得中...', '⏳ Loading pool list...'));
+        groups = await fetchPhaseGroupsListFromStartgg(token, phaseObj.id);
+        phaseObj.phaseGroups = { nodes: groups };
+    }
     if (groups.length === 0) {
         throw new Error(t('対象フェーズにプールが見つかりませんでした。', 'No pools found in the selected phase.'));
     }
@@ -1312,87 +1548,36 @@ async function fetchPhaseDetailsFromStartgg(token, phaseObj, targetGroupId = nul
         });
     });
 
-    const CHUNK_SIZE = 2;
+    const CONCURRENCY = 2;
     const fetchedPools = {};
     let preferredPoolName = '';
+    let completedCount = 0;
 
-    for (let i = 0; i < groups.length; i += CHUNK_SIZE) {
-        const chunk = groups.slice(i, i + CHUNK_SIZE);
+    for (let i = 0; i < groups.length; i += CONCURRENCY) {
+        const batch = groups.slice(i, i + CONCURRENCY);
         showInlineInfo(
             apiStatus,
             t(
-                `⏳ start.ggからプール情報を取得中... (${Math.min(i + CHUNK_SIZE, groups.length)} / ${groups.length})`,
-                `⏳ Fetching pools from start.gg... (${Math.min(i + CHUNK_SIZE, groups.length)} / ${groups.length})`
+                `⏳ start.ggからプール情報を取得中... (${Math.min(i + batch.length, groups.length)} / ${groups.length})`,
+                `⏳ Fetching pools from start.gg... (${Math.min(i + batch.length, groups.length)} / ${groups.length})`
             )
         );
 
-        const subQueries = chunk.map((g, idx) => `
-            g${idx}: phaseGroup(id: ${Number(g.id)}) {
-                id
-                displayIdentifier
-                bracketType
-                progressionsOut {
-                    id
-                    originOrder
-                    originPlacement
-                    placeholderName
-                }
-                seeds(query: { page: 1, perPage: 64 }) {
-                    nodes {
-                        id
-                        seedNum
-                        entrant {
-                            id
-                            name
-                            participants {
-                                gamerTag
-                                prefix
-                            }
-                        }
-                    }
-                }
-                sets(page: 1, perPage: 100, sortType: STANDARD) {
-                    nodes {
-                        id
-                        identifier
-                        fullRoundText
-                        round
-                        winnerId
-                        displayScore
-                        stream {
-                            streamName
-                        }
-                        slots {
-                            entrant {
-                                id
-                                name
-                            }
-                            standing {
-                                stats {
-                                    score {
-                                        value
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        `).join('\n');
+        const batchResults = await Promise.all(
+            batch.map(g => fetchSinglePhaseGroupDetails(token, g.id))
+        );
 
-        const batchQuery = `query GetPhaseGroupsBatch {\n${subQueries}\n}`;
-        const batchData = await callStartggGraphQL(token, batchQuery, {});
-
-        chunk.forEach((g, idx) => {
-            const gData = batchData?.[`g${idx}`];
+        batchResults.forEach((gData, idx) => {
+            completedCount++;
             if (!gData) return;
 
+            const g = batch[idx];
             const poolName = normalizePoolDisplayName(gData.displayIdentifier || String(g.id));
             if (targetGroupId && String(gData.id) === String(targetGroupId)) {
                 preferredPoolName = poolName;
             }
 
-            const seedNodes = (gData.seeds?.nodes || []).filter(n => n && n.entrant);
+            const seedNodes = (gData.seedNodes || []).filter(n => n && n.entrant);
             seedNodes.sort((a, b) => {
                 const sa = Number(a.seedNum || 9999);
                 const sb = Number(b.seedNum || 9999);
@@ -1423,7 +1608,7 @@ async function fetchPhaseDetailsFromStartgg(token, phaseObj, targetGroupId = nul
             const apiDqByMatchLabel = {};
             const apiStreamByRoundIndex = {};
 
-            (gData.sets?.nodes || []).forEach(st => {
+            (gData.setNodes || []).forEach(st => {
                 if (!st) return;
                 const idUpper = String(st.identifier || '').trim().toUpperCase();
                 if (!idUpper) return;
@@ -1460,8 +1645,11 @@ async function fetchPhaseDetailsFromStartgg(token, phaseObj, targetGroupId = nul
                 }
             });
 
+            // 51人以上のプールが存在する場合も正確な人数上限エラーを出せるよう total を反映
+            const actualCount = Math.max(rosterList.length, Number(gData.seedTotal || 0));
+
             fetchedPools[poolName] = {
-                count: rosterList.length,
+                count: actualCount,
                 phaseName: phaseObj.name || '',
                 bracketType: gData.bracketType || phaseObj.bracketType || 'DOUBLE_ELIMINATION',
                 progressionsOut: gData.progressionsOut || [],
@@ -1471,6 +1659,10 @@ async function fetchPhaseDetailsFromStartgg(token, phaseObj, targetGroupId = nul
                 apiStreamByRoundIndex
             };
         });
+
+        if (i + CONCURRENCY < groups.length) {
+            await new Promise(r => setTimeout(r, 120));
+        }
     }
 
     return { fetchedPools, preferredPoolName };
@@ -1599,7 +1791,7 @@ async function handleStartggFetch() {
     showInlineInfo(apiStatus, t('⏳ start.ggへ接続しています...', '⏳ Connecting to start.gg...'));
 
     try {
-        const eventQuery = `
+        const eventQueryWithQueue = `
             query GetEventOverview($slug: String!) {
                 event(slug: $slug) {
                     id
@@ -1624,18 +1816,41 @@ async function handleStartggFetch() {
                         name
                         phaseOrder
                         bracketType
-                        phaseGroups(query: { page: 1, perPage: 100 }) {
-                            nodes {
-                                id
-                                displayIdentifier
-                                bracketType
-                            }
-                        }
                     }
                 }
             }
         `;
-        const data = await callStartggGraphQL(token, eventQuery, { slug: parsedUrl.eventSlug });
+        const eventQueryLite = `
+            query GetEventOverviewLite($slug: String!) {
+                event(slug: $slug) {
+                    id
+                    name
+                    tournament {
+                        id
+                        name
+                        streams {
+                            streamName
+                        }
+                    }
+                    phases {
+                        id
+                        name
+                        phaseOrder
+                        bracketType
+                    }
+                }
+            }
+        `;
+        let data = null;
+        try {
+            data = await callStartggGraphQL(token, eventQueryWithQueue, { slug: parsedUrl.eventSlug });
+        } catch (overviewErr) {
+            if (/complexity/i.test(String(overviewErr?.message || ''))) {
+                data = await callStartggGraphQL(token, eventQueryLite, { slug: parsedUrl.eventSlug });
+            } else {
+                throw overviewErr;
+            }
+        }
         const ev = data?.event;
         if (!ev) {
             throw new Error(t('イベントが見つかりませんでした。URLとトークンを確認してください。', 'Event not found. Check your URL and API token.'));
