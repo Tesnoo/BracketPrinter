@@ -1997,6 +1997,21 @@ async function ensurePhaseGroupsDetailsLoaded(phaseObj, token) {
             id
             seeds(query: { page: 1, perPage: 50 }) {
                 nodes {
+                    id
+                    seedNum
+                    entrant {
+                        id
+                        name
+                        participants {
+                            gamerTag
+                            prefix
+                        }
+                    }
+                }
+            }
+        }
+    `;
+
     const buildSetSubQuery = (groupId, alias, includeStanding = true) => `
         ${alias}: phaseGroup(id: ${Number(groupId)}) {
             id
@@ -3819,7 +3834,7 @@ async function downloadPoolsAsPdfDirect(targetPoolNames, triggerBtn) {
             if (imgAspect > pageAspect) {
                 drawH_mm = availW_mm / imgAspect;
             } else {
-                drawH_mm = availH_mm * imgAspect;
+                drawW_mm = availH_mm * imgAspect;
             }
 
             const offsetX_mm = marginMm + (availW_mm - drawW_mm) / 2;
