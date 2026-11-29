@@ -1,15 +1,24 @@
 {
-"latestVersion": "1.1.0",
+"latestVersion": "1.2.0",
 "releasedAt": "2026-11-29",
 "announceEnabled": true,
 "repeatIntervalMinutes": 30,
 "title": "Bracket Printer 最新アップデートのお知らせ",
-"shortMessage": "6〜48名プール＆最大W8/L16通過に完全対応しました！設定画面の開閉や幅調整もご利用いただけます。",
+"title_en": "Bracket Printer Latest Update",
+"shortMessage": "英語版 (/en/) の公開・PDF出力ファイル名の改善・6〜48名＆W8/L16対応を行いました！",
+"shortMessage_en": "English edition (/en/) is now live, along with smarter PDF filenames and 6–48 player (W8/L16) support!",
 "message": "いつも Bracket Printer をご利用いただきありがとうございます。\n最新アップデートにて以下の機能が追加・改善されました。",
+"message_en": "Thank you for using Bracket Printer!\nHere is what's new in the latest update:",
 "highlights": [
-"1プールあたり 6名〜48名 のダブル / シングルエリミネーションに完全対応",
-"フェーズ通過人数が最大 勝者側8人 / 敗者側16人 (W8 / L16) まで対応",
-"設定画面の開閉ボタン（≪ / ≫）および横幅ドラッグ調整（315px〜630px）を追加",
-"オリジナルプリセット (.bp) の作成・読み込み機能と、直前の作業状態のワンクリック復元機能を追加"
+"英語版ページ（/en/）を公開し、ヘッダーに JP / EN / ES / FR 言語切替スイッチを追加",
+"PDF出力ファイル名に用紙サイズと印刷の向きを自動付与（例：bp_kurobra59sp_a4_landscape(横).pdf）",
+"1プールあたり 6名〜48名・フェーズ通過人数 最大 W8 / L16 に完全対応",
+"設定画面の開閉ボタン（≪ / ≫）・横幅ドラッグ調整・.bp プリセット作成＆直前セッション復元機能を追加"
+],
+"highlights_en": [
+"Launched the English Edition (/en/) with a JP / EN / ES / FR language switcher",
+"Added paper size and orientation to PDF filenames (e.g. bp_vic-seekers1_a3_portrait.pdf)",
+"Full support for 6–48 players per pool and up to W8 / L16 phase advancement",
+"Added collapsible/resizable settings sidebar, custom .bp presets, and one-click session restore"
 ]
 }
