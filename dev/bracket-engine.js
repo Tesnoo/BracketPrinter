@@ -342,7 +342,7 @@ function buildBracketSheetContent(poolName, bracketContainerEl, rosterContainerE
     const playerCount = currentPool.count;
     const targetPhaseName = targetPhaseInput.value.trim();
 
-    const isSingle = elimFormatSelect.value === 'single';
+    const isSingle = (typeof getEffectiveElimFormat === 'function' ? getEffectiveElimFormat() : elimFormatSelect.value) === 'single';
     const wCountNum = Number(winnersAdvanceCount.value);
     const lCountNum = isSingle ? 0 : Number(losersAdvanceCount.value);
     const isGfMode = (!isSingle && wCountNum === 0 && lCountNum === 0) || (isSingle && wCountNum === 0);
