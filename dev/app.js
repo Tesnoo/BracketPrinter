@@ -244,6 +244,8 @@ const tournamentNameInput = document.getElementById('tournament-name-input');
 const showPhaseNameCheckbox = document.getElementById('show-phase-name-checkbox');
 
 const csvUpload = document.getElementById('csv-upload');
+const csvUploadWrapper = document.getElementById('csv-upload-wrapper');
+const csvFileNameEl = document.getElementById('csv-file-name');
 const csvStatus = document.getElementById('csv-status');
 const startggTokenInput = document.getElementById('startgg-token-input');
 const tokenErrorMsg = document.getElementById('token-error-msg');
@@ -280,6 +282,7 @@ const recOrientationBadge = document.getElementById('rec-orientation-badge');
 const dynamicPrintStyle = document.getElementById('dynamic-print-style');
 
 const logoUpload = document.getElementById('logo-upload');
+const logoFileNameEl = document.getElementById('logo-file-name');
 const logoStatus = document.getElementById('logo-status');
 const clearLogoBtn = document.getElementById('clear-logo-btn');
 const logoDisplayContainer = document.getElementById('logo-display-container');
@@ -328,6 +331,17 @@ const sidebarWrapper = document.getElementById('sidebar-wrapper');
 const sidebarPanel = document.getElementById('sidebar-panel');
 const sidebarResizer = document.getElementById('sidebar-resizer');
 const sidebarToggleBtn = document.getElementById('sidebar-toggle-btn');
+
+// === カスタムファイル選択UIのファイル名表示更新ヘルパー ===
+function updateCsvFileNameDisplay(nameText) {
+    if (!csvFileNameEl) return;
+    csvFileNameEl.textContent = nameText || t('選択されていません', 'No file chosen');
+}
+
+function updateLogoFileNameDisplay(nameText) {
+    if (!logoFileNameEl) return;
+    logoFileNameEl.textContent = nameText || t('選択されていません', 'No file chosen');
+}
 
 // === サイドバーの開閉（「≪ / ≫」ボタン）およびドラッグによる横幅変更 ===
 // デフォルト490px / 最小315px / 最大630px（ページをリロードすると必ず490pxに戻る）
@@ -476,6 +490,12 @@ function setTestPresetLockState(isTestPreset) {
         csvUpload.classList.toggle('cursor-not-allowed', locked);
         csvUpload.classList.toggle('pointer-events-none', locked);
     }
+    if (csvUploadWrapper) {
+        csvUploadWrapper.classList.toggle('bg-gray-100', locked);
+        csvUploadWrapper.classList.toggle('opacity-50', locked);
+        csvUploadWrapper.classList.toggle('cursor-not-allowed', locked);
+        csvUploadWrapper.classList.toggle('pointer-events-none', locked);
+    }
 
     if (tournamentNameInput) {
         tournamentNameInput.readOnly = locked;
@@ -581,7 +601,8 @@ function loadPresetLogo(presetConfig, presetKey) {
     if (presetConfig.logoDataUrl) {
         pendingLogoDataUrl = presetConfig.logoDataUrl;
         logoUpload.value = '';
-        showInlineSuccess(logoStatus, `プリセットロゴを適用しました (${presetKey || 'カスタム'})`);
+        updateLogoFileNameDisplay('');
+        showInlineSuccess(logoStatus, t(`プリセットロゴを適用しました (${presetKey || 'カスタム'})`, `Applied preset logo (${presetKey || 'Custom'})`));
         clearLogoBtn.classList.remove('hidden');
         applyPrintAndDrawOptions();
         return;
@@ -610,7 +631,8 @@ function loadPresetLogo(presetConfig, presetKey) {
 
         pendingLogoDataUrl = outCanvas.toDataURL('image/jpeg', 0.85);
         logoUpload.value = '';
-        showInlineSuccess(logoStatus, `プリセットロゴを適用しました (${presetKey}: ${targetW}×${targetH}px)`);
+        updateLogoFileNameDisplay('');
+        showInlineSuccess(logoStatus, t(`プリセットロゴを適用しました (${presetKey}: ${targetW}×${targetH}px)`, `Applied preset logo (${presetKey}: ${targetW}×${targetH}px)`));
         clearLogoBtn.classList.remove('hidden');
         applyPrintAndDrawOptions();
     };
@@ -660,12 +682,11 @@ async function ensureTestPresetPoolsLoaded() {
         try {
             const res = await fetch(url, { cache: 'no-store' });
             if (res.ok) {
-    lastAutoConfigSummary = t(
-        '✨ テスト用プリセット: Pool 6〜48 (43プール) 準備完了',
-        '✨ Test Preset: Pool 6–48 (43 pools) ready'
-    );
-    applyPoolsDataToUI(t('テスト用データ', 'Test Data'), apiStatus);
-}
+                const text = await res.text();
+                if (text && text.includes(',')) {
+                    loadedCsvText = text;
+                    break;
+                }
             }
         } catch (_) {
             // 次の候補を試行
@@ -697,8 +718,11 @@ async function ensureTestPresetPoolsLoaded() {
         parseCsvRowsIntoPoolsData(syntheticRows);
     }
 
-    lastAutoConfigSummary = `✨ テスト用プリセット: Pool 6〜48 (43プール) 準備完了`;
-    applyPoolsDataToUI('テスト用データ', apiStatus);
+    lastAutoConfigSummary = t(
+        '✨ テスト用プリセット: Pool 6〜48 (43プール) 準備完了',
+        '✨ Test Preset: Pool 6–48 (43 pools) ready'
+    );
+    applyPoolsDataToUI(t('テスト用データ', 'Test Data'), apiStatus);
 }
 
 // === .bp プロファイルオブジェクトを現在のUI・設定に反映 ===
@@ -1732,7 +1756,10 @@ function applyPoolsDataToUI(sourceLabel = 'CSV', targetStatusEl = csvStatus) {
 // === 手順1-A: CSVファイルの読み込み ===
 csvUpload.addEventListener('change', (e) => {
     const file = e.target.files[0];
-    if (!file) return;
+    if (!file) {
+        updateCsvFileNameDisplay('');
+        return;
+    }
 
     hideInlineMessage(csvStatus);
     hideInlineMessage(apiStatus);
@@ -1741,10 +1768,12 @@ csvUpload.addEventListener('change', (e) => {
 
     if (!verifySourceIdentifierIntegrity(file.name)) {
         csvUpload.value = '';
+        updateCsvFileNameDisplay('');
         handleUnsupportedIdentifierError('csv');
         return;
     }
 
+    updateCsvFileNameDisplay(file.name);
     startggPhasesList = [];
     lastAutoConfigSummary = '';
     currentDataSource = 'csv';
@@ -2741,14 +2770,19 @@ function getBoStringForRound(side, roundName, poolPlayerCount = null) {
 // === 描画オプション1: 右下ロゴの白黒判定＆縦160px上限リサイズ ===
 logoUpload.addEventListener('change', (e) => {
     const file = e.target.files[0];
-    if (!file) return;
-
-    if (file.type !== 'image/png' && !file.name.toLowerCase().endsWith('.png')) {
-        showInlineError(logoStatus, 'PNGファイル（.png）のみアップロード可能です。');
-        logoUpload.value = '';
+    if (!file) {
+        updateLogoFileNameDisplay('');
         return;
     }
 
+    if (file.type !== 'image/png' && !file.name.toLowerCase().endsWith('.png')) {
+        showInlineError(logoStatus, t('PNGファイル（.png）のみアップロード可能です。', 'Only PNG files (.png) are supported.'));
+        logoUpload.value = '';
+        updateLogoFileNameDisplay('');
+        return;
+    }
+
+    updateLogoFileNameDisplay(file.name);
     const reader = new FileReader();
     reader.onload = (event) => {
         const img = new Image();
@@ -2757,8 +2791,40 @@ logoUpload.addEventListener('change', (e) => {
             const origH = img.naturalHeight || img.height;
 
             if (origW === 0 || origH === 0) {
-                showInlineError(logoStatus, '画像の読み込みに失敗しました。');
+                showInlineError(logoStatus, t('画像の読み込みに失敗しました。', 'Failed to load image.'));
                 logoUpload.value = '';
+                updateLogoFileNameDisplay('');
+                return;
+            }
+
+            const checkCanvas = document.createElement('canvas');
+            checkCanvas.width = origW;
+            checkCanvas.height = origH;
+            const checkCtx = checkCanvas.getContext('2d');
+            checkCtx.drawImage(img, 0, 0);
+
+            const imageData = checkCtx.getImageData(0, 0, origW, origH).data;
+            let isMonochrome = true;
+
+            for (let i = 0; i < imageData.length; i += 4) {
+                const a = imageData[i + 3];
+                if (a < 16) continue;
+
+                const r = imageData[i];
+                const g = imageData[i + 1];
+                const b = imageData[i + 2];
+
+                const maxDiff = Math.max(Math.abs(r - g), Math.abs(g - b), Math.abs(b - r));
+                if (maxDiff > LOGO_COLOR_TOLERANCE) {
+                    isMonochrome = false;
+                    break;
+                }
+            }
+
+            if (!isMonochrome) {
+                showInlineError(logoStatus, t('カラー画像は使用できません。白黒（モノクロ・グレースケール）のPNGファイルのみ対応しています。', 'Color images are not supported. Please upload a monochrome/grayscale PNG file.'));
+                logoUpload.value = '';
+                updateLogoFileNameDisplay('');
                 return;
             }
 
@@ -2819,6 +2885,7 @@ logoUpload.addEventListener('change', (e) => {
 
 clearLogoBtn.addEventListener('click', () => {
     logoUpload.value = '';
+    updateLogoFileNameDisplay('');
     pendingLogoDataUrl = null;
     if (presetSelect) presetSelect.value = '';
     if (presetNumberWrapper) presetNumberWrapper.classList.add('hidden');
@@ -3482,6 +3549,71 @@ async function captureSheetElementAsJpeg(sheetEl, width, height, options = {}) {
     }
 
     if (optimizeForPdf) {
+        try {
+            const ctx = sourceCanvas.getContext('2d');
+            if (ctx) {
+                const imgData = ctx.getImageData(0, 0, sourceCanvas.width, sourceCanvas.height);
+                const d = imgData.data;
+                for (let i = 0; i < d.length; i += 4) {
+                    const gray = Math.round(d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114);
+                    d[i] = gray;
+                    d[i + 1] = gray;
+                    d[i + 2] = gray;
+                }
+                ctx.putImageData(imgData, 0, 0);
+            }
+        } catch (_) {
+            // クロスオリジン等によるgetImageData制限時はそのまま出力
+        }
+    }
+
+    return sourceCanvas.toDataURL('image/jpeg', quality);
+}
+
+// === 画像として保存 (.jpg) ===
+const exportImgBtn = document.getElementById('export-btn');
+if (exportImgBtn) {
+    exportImgBtn.addEventListener('click', async () => {
+        hideInlineMessage(exportErrorMsg);
+        const isSheetDrawn = !document.getElementById('main-sheet-body').classList.contains('hidden');
+        if (!isSheetDrawn) {
+            showInlineError(exportErrorMsg, t('先に初期設定を完了し、「ブラケットを描画する」を押してください。', 'Please complete Initial Setup and click "Render Bracket" first.'));
+            return;
+        }
+
+        const originalBtnText = exportImgBtn.textContent;
+        exportImgBtn.disabled = true;
+        exportImgBtn.textContent = t('画像生成中...', 'Generating JPG...');
+
+        const prevZoom = Number(zoomSlider.value) || 60;
+        previewArea.classList.add('exporting');
+        scaleWrapper.style.transform = 'none';
+
+        try {
+            const w = previewArea.offsetWidth;
+            const h = previewArea.offsetHeight;
+            const dataUrl = await captureSheetElementAsJpeg(previewArea, w, h, {
+                pixelRatio: 1.5,
+                quality: 0.92,
+                optimizeForPdf: false
+            });
+            const selectedPool = poolSelect.value || 'Bracket';
+            const a = document.createElement('a');
+            a.href = dataUrl;
+            a.download = `Pool_${selectedPool.replace(/[\\/:*?"<>|\s]+/g, '_')}.jpg`;
+            a.click();
+        } catch (err) {
+            console.error('JPG保存エラー:', err);
+            showInlineError(exportErrorMsg, t(`画像の保存に失敗しました: ${err.message}`, `Failed to export image: ${err.message}`));
+        } finally {
+            previewArea.classList.remove('exporting');
+            setZoom(prevZoom);
+            exportImgBtn.disabled = false;
+            exportImgBtn.textContent = originalBtnText;
+        }
+    });
+}
+
 // === 印刷設定・大会情報を含めた親切なPDFファイル名ビルダー ===
 function buildSmartPdfFileName(targetPoolNames, usedSizesSet, usedOrientationsSet) {
     const presetVal = presetSelect ? presetSelect.value : '';
