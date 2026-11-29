@@ -1317,7 +1317,7 @@ async function fetchPhaseDetailsFromStartgg(token, phaseObj, targetGroupId = nul
         });
     });
 
-    const CHUNK_SIZE = 4;
+    const CHUNK_SIZE = 2;
     const fetchedPools = {};
     let preferredPoolName = '';
 
@@ -1337,15 +1337,15 @@ async function fetchPhaseDetailsFromStartgg(token, phaseObj, targetGroupId = nul
                 displayIdentifier
                 bracketType
                 progressionsOut {
+                    id
+                    originOrder
                     originPlacement
-                    originPhase { id name }
-                    destinationPhase { id name }
+                    placeholderName
                 }
-                seeds(query: { page: 1, perPage: 100 }) {
+                seeds(query: { page: 1, perPage: 64 }) {
                     nodes {
                         id
                         seedNum
-                        groupSeedNum
                         entrant {
                             id
                             name
@@ -1356,7 +1356,7 @@ async function fetchPhaseDetailsFromStartgg(token, phaseObj, targetGroupId = nul
                         }
                     }
                 }
-                sets(page: 1, perPage: 120, sortType: STANDARD) {
+                sets(page: 1, perPage: 100, sortType: STANDARD) {
                     nodes {
                         id
                         identifier
@@ -1399,41 +1399,94 @@ async function fetchPhaseDetailsFromStartgg(token, phaseObj, targetGroupId = nul
 
             const seedNodes = (gData.seeds?.nodes || []).filter(n => n && n.entrant);
             seedNodes.sort((a, b) => {
-                const sa = Number(a.groupSeedNum || a.seedNum || 9999);
-                const sb = Number(b.groupSeedNum || b.seedNum || 9999);
+                const sa = Number(a.seedNum || 9999);
+                const sb = Number(b.seedNum || 9999);
                 return sa - sb;
             });
+    // progressionsOut から通過人数を検出し、次フェーズ名を event.phases (phaseOrder) から自動検出
+    const progs = Array.isArray(samplePool.progressionsOut) ? samplePool.progressionsOut : [];
+    const totalAdvance = progs.length;
 
-            const playersByPoolSeed = {};
-            const rosterList = [];
-            seedNodes.forEach((sNode, sIdx) => {
-                const seedNum = sIdx + 1;
-                const entrantName = String(sNode.entrant.name || '').trim();
-                const part = sNode.entrant.participants && sNode.entrant.participants[0];
-                const shortTag = String(part?.gamerTag || entrantName).trim();
-                const fullTag = entrantName || (part?.prefix ? `${part.prefix} | ${shortTag}` : shortTag);
-                playersByPoolSeed[seedNum] = shortTag;
-                rosterList.push({
-                    seed: seedNum,
-                    fullGamerTag: fullTag,
-                    shortGamerTag: shortTag
-                });
-            });
+    let detectedW = 0;
+    let detectedL = 0;
 
-            // DQ & Stream 抽出
-            const apiDqByMatchLabel = {};
-            const apiStreamByRoundIndex = {};
-            const setsNodes = gData.sets?.nodes || [];
+    if (totalAdvance === 0) {
+        detectedW = 0;
+        detectedL = 0;
+    } else if (isSingle) {
+        const allowedW = [1, 2, 4, 8];
+        detectedW = allowedW.reduce((prev, curr) => Math.abs(curr - totalAdvance) < Math.abs(prev - totalAdvance) ? curr : prev, 1);
+        detectedL = 0;
+    } else {
+        // placeholderName に "Winners" / "Losers" が含まれていれば直接カウントして精度を高める
+        const wFromName = progs.filter(p => /\bwinners\b/i.test(String(p?.placeholderName || ''))).length;
+        const lFromName = progs.filter(p => /\blosers\b/i.test(String(p?.placeholderName || ''))).length;
+        if (wFromName > 0 && (wFromName + lFromName === totalAdvance)) {
+            const allowedW = [1, 2, 4, 8];
+            const allowedL = [1, 2, 4, 8, 16];
+            detectedW = allowedW.reduce((prev, curr) => Math.abs(curr - wFromName) < Math.abs(prev - wFromName) ? curr : prev, 1);
+            detectedL = allowedL.reduce((prev, curr) => Math.abs(curr - lFromName) < Math.abs(prev - lFromName) ? curr : prev, 1);
+        } else {
+            // ダブルエリミ標準的な通過組み合わせ (W1L1=2, W1L2=3, W2L2=4, W2L4=6, W4L4=8, W4L8=12, W8L8=16, W8L16=24)
+            const pairMap = {
+                2: [1, 1],
+                3: [1, 2],
+                4: [2, 2],
+                6: [2, 4],
+                8: [4, 4],
+                12: [4, 8],
+                16: [8, 8],
+                24: [8, 16]
+            };
+            if (pairMap[totalAdvance]) {
+                [detectedW, detectedL] = pairMap[totalAdvance];
+            } else {
+                detectedW = Math.min(8, Math.pow(2, Math.floor(Math.log2(Math.max(1, totalAdvance / 2)))));
+                detectedL = Math.min(16, Math.max(1, totalAdvance - detectedW));
+            }
+        }
+    }
 
-            setsNodes.forEach(st => {
-                if (!st || !st.identifier) return;
-                const idUpper = String(st.identifier).trim().toUpperCase();
+    // 通過先フェーズ名を event.phases の次フェーズ（phaseOrder 昇順・下位トナメ除外）から自動検出
+    let detectedDestPhaseName = '';
+    if ((detectedW > 0 || detectedL > 0) && Array.isArray(startggPhasesList) && startggPhasesList.length > 1) {
+        const currOrder = Number(phaseObj?.phaseOrder);
+        const currIdx = startggPhasesList.findIndex(p => String(p.id) === String(phaseObj?.id));
+        let laterPhases = [];
+        if (!isNaN(currOrder)) {
+            laterPhases = startggPhasesList
+                .filter(p => String(p.id) !== String(phaseObj?.id) && Number(p.phaseOrder) > currOrder)
+                .sort((a, b) => Number(a.phaseOrder) - Number(b.phaseOrder));
+        }
+        if (laterPhases.length === 0 && currIdx >= 0) {
+            laterPhases = startggPhasesList.slice(currIdx + 1);
+        }
+        if (laterPhases.length > 0) {
+            const nonSidePhase = laterPhases.find(p => !/(bクラス|b\s*class|amateur|アマチュア|下位|redemption|ladder)/i.test(String(p.name || '')));
+            detectedDestPhaseName = (nonSidePhase || laterPhases[0])?.name || '';
+        }
+    }
 
-                // 配信台検出
-                const sName = st.stream?.streamName || queueStreamBySetId[String(st.id)] || '';
-                if (sName) {
-                    apiStreamByRoundIndex[`id_${idUpper}`] = { enabled: true, channel: sName };
-                }
+    if (winnersAdvanceCount) winnersAdvanceCount.value = String(detectedW);
+    if (losersAdvanceCount && !isSingle) losersAdvanceCount.value = String(detectedL);
+    if (targetPhaseInput) {
+        if (detectedDestPhaseName) {
+            targetPhaseInput.value = detectedDestPhaseName;
+        } else if (detectedW === 0 && detectedL === 0) {
+            targetPhaseInput.value = '';
+        }
+    }
+
+    updateTargetPhaseAvailability();
+    refreshRoundChangeSelectors();
+    updateGenerateButtonState();
+
+    const fmtLabel = isSingle ? 'Single' : 'Double';
+    const advLabel = (detectedW === 0 && detectedL === 0)
+        ? 'Final'
+        : (isSingle ? `W${detectedW}` : `W${detectedW} / L${detectedL}`);
+    return `${fmtLabel} / ${advLabel}${detectedDestPhaseName ? ` → ${detectedDestPhaseName}` : ''}`;
+}
 
                 // 事前DQ検出 (score.value === -1 または displayScore === 'DQ')
                 const slots = Array.isArray(st.slots) ? st.slots : [];
@@ -1593,6 +1646,7 @@ async function handleStartggFetch() {
                     phases {
                         id
                         name
+                        phaseOrder
                         bracketType
                         phaseGroups(query: { page: 1, perPage: 100 }) {
                             nodes {
