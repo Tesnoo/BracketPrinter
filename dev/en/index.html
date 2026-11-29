@@ -693,14 +693,26 @@
                 </div>
 
                 <!-- Language Switcher (JP / EN / ES / FR) & User Guide -->
-                <div class="flex items-center gap-2">
-                    <div class="inline-flex items-center bg-gray-100 border border-gray-200 rounded-md p-0.5 text-[11px] font-bold shrink-0" role="group" aria-label="Language Switcher">
-                        <button type="button" data-lang-switch="ja" class="px-2 py-1 rounded text-gray-600 hover:text-[#DB2777] hover:bg-white transition">JP</button>
-                        <button type="button" data-lang-switch="en" class="px-2 py-1 rounded bg-[#DB2777] text-white shadow-sm cursor-default">EN</button>
-                        <button type="button" data-lang-switch="es" disabled title="Español (Coming Soon)" class="px-2 py-1 rounded text-gray-400 cursor-not-allowed">ES</button>
-                        <button type="button" data-lang-switch="fr" disabled title="Français (Coming Soon)" class="px-2 py-1 rounded text-gray-400 cursor-not-allowed">FR</button>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <div class="inline-flex items-center bg-gray-100 border border-gray-200 rounded-md p-0.5 text-[11px] font-bold shrink-0 gap-0.5" role="group" aria-label="Language Switcher">
+                        <button type="button" data-lang-switch="ja" class="px-1.5 py-1 rounded text-gray-600 hover:text-[#DB2777] hover:bg-white transition inline-flex items-center gap-1">
+                            <svg class="w-4 h-3 rounded-[2px] border border-black/15 shrink-0" viewBox="0 0 24 18" aria-hidden="true"><rect width="24" height="18" fill="#ffffff"/><circle cx="12" cy="9" r="5.2" fill="#bc002d"/></svg>
+                            <span>JP</span>
+                        </button>
+                        <button type="button" data-lang-switch="en" class="px-1.5 py-1 rounded bg-[#DB2777] text-white shadow-sm cursor-default inline-flex items-center gap-1">
+                            <svg class="w-4 h-3 rounded-[2px] border border-black/15 shrink-0" viewBox="0 0 24 18" aria-hidden="true"><rect width="24" height="18" fill="#012169"/><path d="M0 0 L24 18 M24 0 L0 18" stroke="#ffffff" stroke-width="3.6"/><path d="M0 0 L24 18 M24 0 L0 18" stroke="#c8102e" stroke-width="1.8"/><path d="M12 0 V18 M0 9 H24" stroke="#ffffff" stroke-width="5.2"/><path d="M12 0 V18 M0 9 H24" stroke="#c8102e" stroke-width="3"/></svg>
+                            <span>EN</span>
+                        </button>
+                        <button type="button" data-lang-switch="es" disabled title="Español (Coming Soon)" class="px-1.5 py-1 rounded text-gray-400 cursor-not-allowed inline-flex items-center gap-1 opacity-55">
+                            <svg class="w-4 h-3 rounded-[2px] border border-black/15 shrink-0" viewBox="0 0 24 18" aria-hidden="true"><rect width="24" height="18" fill="#aa151b"/><rect y="4.5" width="24" height="9" fill="#f1bf00"/><rect x="5" y="6.8" width="2.6" height="4.4" rx="0.6" fill="#aa151b"/></svg>
+                            <span>ES</span>
+                        </button>
+                        <button type="button" data-lang-switch="fr" disabled title="Français (Coming Soon)" class="px-1.5 py-1 rounded text-gray-400 cursor-not-allowed inline-flex items-center gap-1 opacity-55">
+                            <svg class="w-4 h-3 rounded-[2px] border border-black/15 shrink-0" viewBox="0 0 24 18" aria-hidden="true"><rect width="8" height="18" fill="#002395"/><rect x="8" width="8" height="18" fill="#ffffff"/><rect x="16" width="8" height="18" fill="#ed2939"/></svg>
+                            <span>FR</span>
+                        </button>
                     </div>
-                    <a href="../how-to-use.html" target="_blank" rel="noopener noreferrer" class="flex-1 flex items-center justify-center gap-1 py-1.5 px-2.5 bg-pink-50/70 hover:bg-pink-100 text-[#DB2777] border border-pink-200 rounded-md text-xs font-bold transition whitespace-nowrap">
+                    <a href="../how-to-use.html" target="_blank" rel="noopener noreferrer" class="flex-1 min-w-[140px] flex items-center justify-center gap-1 py-1.5 px-2.5 bg-pink-50/70 hover:bg-pink-100 text-[#DB2777] border border-pink-200 rounded-md text-xs font-bold transition whitespace-nowrap">
                         <span>📖 User Guide (JP) ↗</span>
                     </a>
                 </div>
@@ -795,7 +807,11 @@
 
                     <div>
                         <label for="csv-upload" class="block text-[11px] font-bold text-gray-600 mb-1">Upload Seeding CSV</label>
-                        <input type="file" id="csv-upload" accept=".csv" class="block w-full text-xs text-gray-600 border border-gray-300 rounded cursor-pointer file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-xs file:font-bold file:bg-pink-50 file:text-[#DB2777] hover:file:bg-pink-100">
+                        <label id="csv-upload-wrapper" for="csv-upload" class="flex items-center w-full border border-gray-300 rounded overflow-hidden cursor-pointer bg-white hover:border-pink-300 transition">
+                            <span class="py-1.5 px-3 bg-pink-50 hover:bg-pink-100 text-[#DB2777] text-xs font-bold border-r border-gray-200 shrink-0 transition">Choose File</span>
+                            <span id="csv-file-name" class="px-2.5 py-1.5 text-xs text-gray-500 truncate flex-1">No file chosen</span>
+                            <input type="file" id="csv-upload" accept=".csv" class="hidden">
+                        </label>
                         <div id="csv-status" class="hidden"></div>
                     </div>
 
@@ -1012,7 +1028,11 @@
                     <!-- Logo Upload -->
                     <div class="space-y-1.5">
                         <label for="logo-upload" class="block font-bold text-gray-700">🖼️ Bottom-Right Logo (Monochrome PNG only)</label>
-                        <input type="file" id="logo-upload" accept="image/png" class="block w-full text-xs text-gray-600 border border-gray-300 rounded cursor-pointer file:mr-2 file:py-1 file:px-2.5 file:border-0 file:text-xs file:font-bold file:bg-pink-50 file:text-[#DB2777]">
+                        <label id="logo-upload-wrapper" for="logo-upload" class="flex items-center w-full border border-gray-300 rounded overflow-hidden cursor-pointer bg-white hover:border-pink-300 transition">
+                            <span class="py-1 px-2.5 bg-pink-50 hover:bg-pink-100 text-[#DB2777] text-xs font-bold border-r border-gray-200 shrink-0 transition">Choose File</span>
+                            <span id="logo-file-name" class="px-2 py-1 text-xs text-gray-500 truncate flex-1">No file chosen</span>
+                            <input type="file" id="logo-upload" accept="image/png" class="hidden">
+                        </label>
                         <div id="logo-status" class="hidden"></div>
                         <button id="clear-logo-btn" type="button" class="hidden text-[11px] text-red-600 hover:underline font-bold">× Remove Logo</button>
                     </div>
