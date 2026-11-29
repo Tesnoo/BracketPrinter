@@ -1911,8 +1911,8 @@ function buildBracketSheetContent(poolName, bracketContainerEl, rosterContainerE
         if (isStreamEnabled) {
             rec.matchBox.classList.add('stream-highlight');
             const badge = createElement('div', 'stream-badge-tag');
-            const isEnPage = (document.documentElement.lang || 'ja').toLowerCase().startsWith('en');
-            const prefixSpan = createElement('span', 'stream-badge-prefix', isEnPage ? 'Stream' : '配信');
+            const isJaPage = (document.documentElement.lang || 'ja').toLowerCase().startsWith('ja');
+            const prefixSpan = createElement('span', 'stream-badge-prefix', isJaPage ? '配信' : 'Stream');
             badge.appendChild(prefixSpan);
             if (streamChannel) {
                 const nameSpan = createElement('span', 'stream-badge-name', streamChannel);
@@ -1940,10 +1940,11 @@ function buildBracketSheetContent(poolName, bracketContainerEl, rosterContainerE
     const refCount = getEffectiveReferencePlayerCount(playerCount);
     const isPortraitMode = printOrientationSelect ? (printOrientationSelect.value === 'portrait') : (refCount >= 25);
     let boxHeightPx = 48;
-    let colWidthPx = 244;
+    let colWidthPx = 250;
     let colGapPx = 22;
     let labelWidthPx = 24;
-    let checkboxWidthPx = 27;
+    let checkboxWidthPx = 34;
+    let matchCheckboxSizePx = 24;
     let playerFontPx = 14;
     let playerPadXPx = 6;
     let dropLabelFontPx = 10.5;
@@ -1957,10 +1958,11 @@ function buildBracketSheetContent(poolName, bracketContainerEl, rosterContainerE
     if (isPortraitMode) {
         if (playerCount >= 41 && lColsCount > 0) {
             boxHeightPx = 35;
-            colWidthPx = 188;
+            colWidthPx = 194;
             colGapPx = 14;
             labelWidthPx = 20;
-            checkboxWidthPx = 20;
+            checkboxWidthPx = 28;
+            matchCheckboxSizePx = 20;
             playerFontPx = 11;
             playerPadXPx = 4;
             dropLabelFontPx = 9;
@@ -1971,10 +1973,11 @@ function buildBracketSheetContent(poolName, bracketContainerEl, rosterContainerE
             lSlotUnit = 68;
         } else if (playerCount >= 33) {
             boxHeightPx = 44;
-            colWidthPx = 188;
+            colWidthPx = 194;
             colGapPx = 14;
             labelWidthPx = 20;
-            checkboxWidthPx = 20;
+            checkboxWidthPx = 30;
+            matchCheckboxSizePx = 22;
             playerFontPx = 12;
             playerPadXPx = 4;
             dropLabelFontPx = 10;
@@ -1983,18 +1986,21 @@ function buildBracketSheetContent(poolName, bracketContainerEl, rosterContainerE
             lSlotUnit = 88;
         } else if (playerCount >= 25) {
             boxHeightPx = 52;
-            colWidthPx = 224;
+            colWidthPx = 232;
             colGapPx = 16;
             labelWidthPx = 23;
-            checkboxWidthPx = 22;
+            checkboxWidthPx = 34;
+            matchCheckboxSizePx = 24;
             playerFontPx = 13;
             playerPadXPx = 5;
             wSlotUnit = WINNERS_SLOT_HEIGHT_32;
             lSlotUnit = LOSERS_SLOT_HEIGHT_32;
         } else {
             boxHeightPx = 56;
-            colWidthPx = 232;
+            colWidthPx = 238;
             colGapPx = 18;
+            checkboxWidthPx = 34;
+            matchCheckboxSizePx = 24;
             wSlotUnit = 110;
             lSlotUnit = 105;
         }
@@ -2098,12 +2104,17 @@ function buildBracketSheetContent(poolName, bracketContainerEl, rosterContainerE
     // 2つの通過ボックスの正確な中心間距離の半分を算出（太い点線が上下ボックスの中央にピタッと接続）
     const qualBranchHalfPx = Math.round((qualBranchGapPx + qualSlotHeightPx) / 2);
 
+    // 試合開始チェックボックスが対戦カード枠からはみ出ないよう安全にクランプ
+    matchCheckboxSizePx = Math.min(matchCheckboxSizePx, Math.max(18, boxHeightPx - 12));
+    checkboxWidthPx = Math.max(checkboxWidthPx, matchCheckboxSizePx + 8);
+
     targetSheetEl.style.setProperty('--match-box-h', `${boxHeightPx}px`);
     targetSheetEl.style.setProperty('--col-w', `${colWidthPx}px`);
     targetSheetEl.style.setProperty('--qual-col-w', `${qualColWidthPx}px`);
     targetSheetEl.style.setProperty('--col-gap', `${colGapPx}px`);
     targetSheetEl.style.setProperty('--label-w', `${labelWidthPx}px`);
     targetSheetEl.style.setProperty('--checkbox-w', `${checkboxWidthPx}px`);
+    targetSheetEl.style.setProperty('--match-checkbox-size', `${matchCheckboxSizePx}px`);
     targetSheetEl.style.setProperty('--player-font', `${playerFontPx}px`);
     targetSheetEl.style.setProperty('--player-pad-x', `${playerPadXPx}px`);
     targetSheetEl.style.setProperty('--drop-label-font', `${dropLabelFontPx}px`);
