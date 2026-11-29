@@ -323,10 +323,14 @@ const sidebarResizer = document.getElementById('sidebar-resizer');
 const sidebarToggleBtn = document.getElementById('sidebar-toggle-btn');
 
 // === サイドバーの開閉（「≪ / ≫」ボタン）およびドラッグによる横幅変更 ===
-// デフォルト横幅は画像2枚目のワイドサイズ（640px）で起動
+// デフォルト490px / 最小315px / 最大630px（ページをリロードすると必ず490pxに戻る）
+const SIDEBAR_DEFAULT_WIDTH = 490;
+const SIDEBAR_MIN_WIDTH = 315;
+const SIDEBAR_MAX_WIDTH = 630;
+
 localStorage.removeItem('bracket_printer_sidebar_width');
 if (sidebarWrapper) {
-    sidebarWrapper.style.width = '640px';
+    sidebarWrapper.style.width = `${SIDEBAR_DEFAULT_WIDTH}px`;
 }
 if (sidebarPanel) {
     sidebarPanel.style.width = '100%';
@@ -346,7 +350,7 @@ if (sidebarToggleBtn && sidebarWrapper) {
 if (sidebarResizer && sidebarWrapper) {
     let isResizingSidebar = false;
     let resizeStartX = 0;
-    let resizeStartWidth = 640;
+    let resizeStartWidth = SIDEBAR_DEFAULT_WIDTH;
 
     sidebarResizer.addEventListener('mousedown', (e) => {
         if (e.button !== 0) return;
@@ -362,7 +366,10 @@ if (sidebarResizer && sidebarWrapper) {
     window.addEventListener('mousemove', (e) => {
         if (!isResizingSidebar) return;
         const deltaX = e.clientX - resizeStartX;
-        const newWidth = Math.max(280, Math.min(840, Math.round(resizeStartWidth + deltaX)));
+        const newWidth = Math.max(
+            SIDEBAR_MIN_WIDTH,
+            Math.min(SIDEBAR_MAX_WIDTH, Math.round(resizeStartWidth + deltaX))
+        );
         sidebarWrapper.style.width = `${newWidth}px`;
         if (typeof fitToViewport === 'function') fitToViewport();
     });
