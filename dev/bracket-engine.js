@@ -6,7 +6,7 @@
 const SLOT_HEIGHT_24 = 80;
 const WINNERS_SLOT_HEIGHT_32 = 88;
 const LOSERS_SLOT_HEIGHT_32 = 90;
-const ROUND_HEADER_TOTAL_HEIGHT = 34;
+const ROUND_HEADER_TOTAL_HEIGHT = 38;
 
 // === HTML要素生成ヘルパー ===
 function createElement(tag, className = '', textContent = '') {
@@ -1942,38 +1942,46 @@ function buildBracketSheetContent(poolName, bracketContainerEl, rosterContainerE
     let boxHeightPx = 48;
     let colWidthPx = 244;
     let colGapPx = 22;
-    let labelWidthPx = 25;
+    let labelWidthPx = 24;
     let checkboxWidthPx = 27;
-    let playerFontPx = 14.5;
+    let playerFontPx = 14;
     let playerPadXPx = 6;
-    let dropLabelFontPx = 11;
-    let dropLabelOffsetPx = -13;
-    let seedLabelFontPx = 10.5;
+    let dropLabelFontPx = 10.5;
+    let dropLabelOffsetPx = -12;
+    let seedLabelFontPx = 10;
     let seedLabelOffsetPx = -11;
 
     const wColsCount = wContainer.children.length;
     const lColsCount = (!isSingle && (isGfMode || lCountNum > 0)) ? lContainer.children.length : 0;
 
-    let qualBranchGapPx = 56;
+    // 通過先フェーズブロックはデフォルトをコンパクトにし、文字数が長い場合のみ必要最小限に広げる
+    const samplePhaseLabel = isSingle ? targetPhaseName : `${targetPhaseName} [W]`;
+    let qualVisualUnits = 0;
+    for (const ch of String(samplePhaseLabel || '')) {
+        qualVisualUnits += /[^\x00-\x7F]/.test(ch) ? 1.85 : 1.0;
+    }
+    let qualColWidthPx = Math.max(166, Math.min(242, Math.round(qualVisualUnits * 6.4 + 26)));
+
+    let qualBranchGapPx = 38;
     let qualSlotHeightPx = 24;
-    let qualTopFontPx = 11;
-    let qualBotFontPx = 11.5;
-    let qualTopOffsetPx = -14;
-    let qualBotOffsetPx = -15;
+    let qualTopFontPx = 10.5;
+    let qualBotFontPx = 10.5;
+    let qualTopOffsetPx = -13;
+    let qualBotOffsetPx = -14;
 
     if (effW >= 8 && isFinalWLoserDirectQual) {
         qualBranchGapPx = 22;
-        qualSlotHeightPx = 17;
+        qualSlotHeightPx = 18;
         qualTopFontPx = 9.5;
         qualBotFontPx = 9.5;
         qualTopOffsetPx = -10.5;
         qualBotOffsetPx = -11;
     } else if (effW >= 4 && isFinalWLoserDirectQual) {
-        qualBranchGapPx = 38;
-        qualSlotHeightPx = 21;
-        qualTopFontPx = 10.5;
-        qualBotFontPx = 10.5;
-        qualTopOffsetPx = -12.5;
+        qualBranchGapPx = 32;
+        qualSlotHeightPx = 22;
+        qualTopFontPx = 10;
+        qualBotFontPx = 10;
+        qualTopOffsetPx = -12;
         qualBotOffsetPx = -13;
     } else if (targetLosersBracketQuals >= 8) {
         qualSlotHeightPx = 20;
@@ -1998,6 +2006,7 @@ function buildBracketSheetContent(poolName, bracketContainerEl, rosterContainerE
             seedLabelOffsetPx = -9.5;
             wSlotUnit = 68;
             lSlotUnit = 68;
+            qualColWidthPx = Math.min(qualColWidthPx, 178);
         } else if (playerCount >= 33) {
             boxHeightPx = 44;
             colWidthPx = 188;
@@ -2010,11 +2019,12 @@ function buildBracketSheetContent(poolName, bracketContainerEl, rosterContainerE
             dropLabelOffsetPx = -11.5;
             wSlotUnit = 86;
             lSlotUnit = 88;
+            qualColWidthPx = Math.min(qualColWidthPx, 184);
         } else if (playerCount >= 25) {
             boxHeightPx = 52;
             colWidthPx = 224;
             colGapPx = 16;
-            labelWidthPx = 22;
+            labelWidthPx = 23;
             checkboxWidthPx = 22;
             playerFontPx = 13;
             playerPadXPx = 5;
@@ -2042,13 +2052,13 @@ function buildBracketSheetContent(poolName, bracketContainerEl, rosterContainerE
     let losersHeightPx = ROUND_HEADER_TOTAL_HEIGHT + (losersSlots * lSlotUnit);
     let bracketGapPx = (!isSingle && (isGfMode || lCountNum > 0)) ? (isPortraitMode ? (playerCount >= 41 ? 34 : 44) : 28) : 0;
 
-    const rosterEstimatedHeight = 36 + (playerCount * 25) + (pendingLogoDataUrl ? 165 : 10);
+    const rosterEstimatedHeight = 38 + (playerCount * 24) + (pendingLogoDataUrl ? 165 : 10);
 
     let totalCanvasWidth = 2362;
     let totalCanvasHeight = 1670;
 
     if (isPortraitMode) {
-        const wRowWidth = (wColsCount * (colWidthPx + colGapPx)) + 356 + 24;
+        const wRowWidth = (wColsCount * (colWidthPx + colGapPx)) + 328 + 24;
         const lRowWidth = (lColsCount * (colWidthPx + colGapPx)) + 20;
         const rawNeedW = Math.max(1680, wRowWidth, lRowWidth);
         const initialBodyHeight = Math.max(winnersHeightPx + (lColsCount > 0 ? bracketGapPx + losersHeightPx : 0), rosterEstimatedHeight);
@@ -2082,7 +2092,7 @@ function buildBracketSheetContent(poolName, bracketContainerEl, rosterContainerE
     } else {
         const maxCols = Math.max(wColsCount, lColsCount);
         const estimatedBracketWidth = maxCols * (colWidthPx + colGapPx);
-        const rawNeedW = Math.max(2362, estimatedBracketWidth + 356 + 40);
+        const rawNeedW = Math.max(2362, estimatedBracketWidth + 328 + 40);
         const initialBodyHeight = Math.max(winnersHeightPx + (lColsCount > 0 ? bracketGapPx + losersHeightPx : 0), rosterEstimatedHeight);
         const rawNeedH = Math.max(1670, initialBodyHeight + 76);
 
@@ -2090,11 +2100,12 @@ function buildBracketSheetContent(poolName, bracketContainerEl, rosterContainerE
         totalCanvasHeight = Math.round(totalCanvasWidth / Math.SQRT2);
     }
 
-    const qualBoxTotalH = qualSlotHeightPx + 8;
-    const qualBranchHalfPx = Math.round((qualBranchGapPx + qualBoxTotalH) / 2);
+    // 2つの通過ボックスの正確な中心間距離の半分を算出（上下の点線がボックス中央にピタッと接続）
+    const qualBranchHalfPx = Math.round((qualBranchGapPx + qualSlotHeightPx) / 2);
 
     targetSheetEl.style.setProperty('--match-box-h', `${boxHeightPx}px`);
     targetSheetEl.style.setProperty('--col-w', `${colWidthPx}px`);
+    targetSheetEl.style.setProperty('--qual-col-w', `${qualColWidthPx}px`);
     targetSheetEl.style.setProperty('--col-gap', `${colGapPx}px`);
     targetSheetEl.style.setProperty('--label-w', `${labelWidthPx}px`);
     targetSheetEl.style.setProperty('--checkbox-w', `${checkboxWidthPx}px`);
