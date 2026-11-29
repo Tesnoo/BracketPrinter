@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bracket Printer</title>
     <link rel="icon" href="image/BracketPrinter_logo.png" type="image/png">
-    
+
     <!-- OGP / Discord Embed 設定 -->
     <meta name="theme-color" content="#DB2777">
     <meta property="og:title" content="Bracket Printer">
@@ -51,1114 +51,912 @@
             --qual-bot-offset: -15px;
         }
 
-        body, #preview-area, .batch-print-sheet {
+        body {
             font-family: 'Roboto', -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
-            -webkit-font-smoothing: antialiased;
+            overflow: hidden;
         }
 
-        #print-rec-status-badge {
-            transform: none !important;
-            display: inline-block;
-        }
-
-        /* スクロールバー非表示（サイドバー・プレビュー共通） */
-        #sidebar-panel,
-        #preview-viewport,
-        #match-overrides-summary-list {
-            scrollbar-width: none;
-            -ms-overflow-style: none;
-        }
-        #sidebar-panel::-webkit-scrollbar,
-        #preview-viewport::-webkit-scrollbar,
-        #match-overrides-summary-list::-webkit-scrollbar {
-            display: none;
-            width: 0;
-            height: 0;
-        }
-
-        /* サイドバー外枠・リサイズハンドル・外側開閉ボタン（デフォルト490px / 最小315px / 最大630px） */
-        #sidebar-wrapper {
-            position: relative;
-            display: flex;
-            width: 490px;
-            min-width: 315px;
-            max-width: 630px;
-            height: 100%;
-            flex-shrink: 0;
-            z-index: 30;
-        }
-        #sidebar-panel {
-            width: 100%;
-            height: 100%;
-        }
-        #sidebar-wrapper.is-collapsed {
-            width: 0 !important;
-            min-width: 0 !important;
-        }
-        #sidebar-wrapper.is-collapsed #sidebar-panel,
-        #sidebar-wrapper.is-collapsed #sidebar-resizer {
-            display: none !important;
-        }
-        #sidebar-resizer {
-            position: absolute;
-            top: 0;
-            right: -4px;
-            bottom: 0;
-            width: 8px;
-            cursor: col-resize;
-            z-index: 40;
-            background-color: transparent;
-            transition: background-color 0.15s ease;
-        }
-        #sidebar-resizer:hover,
-        #sidebar-resizer.is-resizing {
-            background-color: rgba(219, 39, 119, 0.5);
-        }
-        #sidebar-toggle-btn {
-            position: absolute;
-            top: 14px;
-            right: -36px;
-            width: 36px;
-            height: 54px;
-            background-color: #DB2777;
-            color: #ffffff;
-            border: 1px solid #be185d;
-            border-left: none;
-            border-radius: 0 10px 10px 0;
-            box-shadow: 2px 2px 8px rgba(0, 0, 0, 0.18);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 900;
-            font-size: 24px;
-            line-height: 1;
-            padding-bottom: 2px;
-            cursor: pointer;
-            z-index: 45;
-            transition: background-color 0.15s, transform 0.1s;
-            user-select: none;
-        }
-        #sidebar-toggle-btn:hover {
-            background-color: #be185d;
-            color: #ffffff;
-        }
         body.resizing-sidebar {
             cursor: col-resize !important;
             user-select: none !important;
         }
 
-        /* プレビュー画面：ドラッグ視点移動に対応 */
+        /* スクロールバー非表示（操作はマウスホイール・ドラッグ移動で可能） */
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* サイドバー開閉＆ドラッグ幅変更 */
+        #sidebar-wrapper {
+            position: relative;
+            width: 490px;
+            min-width: 315px;
+            max-width: 630px;
+            flex-shrink: 0;
+            transition: width 0.18s ease;
+            z-index: 30;
+        }
+        body.resizing-sidebar #sidebar-wrapper {
+            transition: none;
+        }
+        #sidebar-wrapper.is-collapsed {
+            width: 0px !important;
+            min-width: 0px !important;
+            border-right: none !important;
+        }
+        #sidebar-wrapper.is-collapsed #sidebar-panel {
+            opacity: 0;
+            pointer-events: none;
+        }
+        #sidebar-wrapper.is-collapsed #sidebar-resizer {
+            display: none;
+        }
+
+        #sidebar-resizer {
+            position: absolute;
+            top: 0;
+            right: -4px;
+            width: 8px;
+            height: 100%;
+            cursor: col-resize;
+            z-index: 40;
+            background: transparent;
+            transition: background-color 0.15s ease;
+        }
+        #sidebar-resizer:hover,
+        #sidebar-resizer.is-resizing {
+            background-color: rgba(219, 39, 119, 0.35);
+        }
+
+        /* サイドバー右外側のピンク色開閉ボタン */
+        #sidebar-toggle-btn {
+            position: absolute;
+            top: 14px;
+            right: -36px;
+            width: 36px;
+            height: 52px;
+            background-color: #DB2777;
+            color: #ffffff;
+            border: none;
+            border-radius: 0 10px 10px 0;
+            box-shadow: 2px 3px 8px rgba(0, 0, 0, 0.18);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: 900;
+            line-height: 1;
+            cursor: pointer;
+            z-index: 45;
+            transition: background-color 0.15s ease, transform 0.15s ease;
+        }
+        #sidebar-toggle-btn:hover {
+            background-color: #be185d;
+        }
+
+        /* プレビュー領域のドラッグ視点移動 */
         #preview-viewport {
-            overflow-x: hidden;
-            overflow-y: auto;
             cursor: grab;
-            user-select: none;
         }
         #preview-viewport.is-panning {
             cursor: grabbing !important;
+            user-select: none;
         }
 
-        @media print {
-            * {
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-                text-rendering: optimizeSpeed !important;
-            }
-            html, body {
-                margin: 0 !important;
-                padding: 0 !important;
-                width: 100% !important;
-                height: auto !important;
-                background-color: #ffffff !important;
-                display: block !important;
-                overflow: visible !important;
-                font-family: Arial, Helvetica, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif !important;
-            }
-            #sidebar-wrapper, #sidebar-panel, #sidebar-toggle-btn, #match-edit-modal, #update-announce-toast, #update-announce-modal {
-                display: none !important;
-            }
-            #preview-viewport {
-                margin: 0 !important;
-                padding: 0 !important;
-                width: 100% !important;
-                height: auto !important;
-                overflow: visible !important;
-                background-color: #ffffff !important;
-                display: block !important;
-            }
-            body.batch-printing #preview-viewport {
-                display: none !important;
-            }
-            body.batch-printing #batch-print-container {
-                display: block !important;
-            }
-            .text-box-controls {
-                display: none !important;
-            }
-            .draggable-text-box {
-                border-color: transparent !important;
-                background-color: transparent !important;
-            }
-        }
-
-        .exporting .text-box-controls {
-            display: none !important;
-        }
-        .exporting .draggable-text-box {
-            border-color: transparent !important;
-            background-color: transparent !important;
-        }
-
-        #preview-scale-wrapper {
-            transform-origin: top left;
-        }
-
-        #preview-area, .batch-print-sheet {
-            width: 2362px;
-            min-height: 1670px;
-            height: 1670px;
-            padding: 8px 10px;
-            box-sizing: border-box;
+        /* === トーナメントシート本体 === */
+        #preview-area,
+        .batch-print-sheet {
             background-color: #ffffff;
+            box-sizing: border-box;
+            position: relative;
             display: flex;
             flex-direction: column;
+            color: #111827;
+            font-family: 'Roboto', -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
         }
 
         .bracket-container {
             display: flex;
-            gap: var(--col-gap, 22px);
+            flex-direction: row;
             align-items: stretch;
+            gap: var(--col-gap);
             width: max-content;
-            flex-shrink: 0;
+            position: relative;
         }
 
         .round-col {
             display: flex;
             flex-direction: column;
-            width: var(--col-w, 244px);
-            height: 100%;
+            justify-content: space-around;
+            width: var(--col-w);
             flex-shrink: 0;
+            position: relative;
         }
-
         .round-col.qualifier-col {
-            width: max-content;
-            min-width: 170px;
+            width: calc(var(--col-w) + 14px);
         }
 
         .round-header {
+            height: 24px;
+            margin-bottom: 10px;
             background-color: #e5e7eb;
-            text-align: center;
-            font-weight: 700 !important;
-            font-style: italic;
-            font-size: 13.5px;
-            line-height: 20px;
-            height: 26px;
-            padding: 3px 0;
-            margin-bottom: 8px;
-            width: 100%;
-            color: #000000;
-            flex-shrink: 0;
-            box-sizing: border-box;
-        }
-
-        .match-wrapper {
-            flex: 1 1 0px;
-            min-height: 0;
+            border-bottom: 2px solid #9ca3af;
             display: flex;
-            flex-direction: column;
+            align-items: center;
             justify-content: center;
-            position: relative;
-            padding: 0;
-            box-sizing: border-box;
+            font-size: 11.5px;
+            font-weight: 800;
+            color: #1f2937;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            padding: 0 4px;
+            flex-shrink: 0;
+            letter-spacing: 0.01em;
         }
 
         .pair-group {
-            flex: 1 1 0px;
-            min-height: 0;
             display: flex;
             flex-direction: column;
+            justify-content: space-around;
+            flex: 1;
+            position: relative;
+        }
+
+        .match-wrapper {
+            display: flex;
+            align-items: center;
             justify-content: center;
-            box-sizing: border-box;
+            flex: 1;
+            position: relative;
+        }
+
+        .dummy-spacer-box {
+            width: 100%;
+            height: var(--match-box-h);
+            visibility: hidden;
+        }
+
+        /* 対戦カード接続線 */
+        .match-wrapper.straight-line::before {
+            content: '';
+            position: absolute;
+            left: calc(var(--col-gap) * -1);
+            top: 50%;
+            width: var(--col-gap);
+            height: 1.5px;
+            background-color: #4b5563;
+            z-index: 1;
         }
 
         .match-wrapper.branch-line::before {
             content: '';
             position: absolute;
-            left: calc(var(--col-gap, 22px) * -1);
-            top: 25%;    
-            bottom: 25%; 
-            width: calc(var(--col-gap, 22px) / 2);
-            border-top: 1.5px solid #000;
-            border-bottom: 1.5px solid #000;
-            border-right: 1.5px solid #000;
-            box-sizing: border-box;
+            left: calc(var(--col-gap) * -0.5);
+            top: 25%;
+            bottom: 25%;
+            width: calc(var(--col-gap) * 0.5);
+            border-top: 1.5px solid #4b5563;
+            border-bottom: 1.5px solid #4b5563;
+            border-right: 1.5px solid #4b5563;
+            transform: translateX(-100%);
+            z-index: 1;
         }
         .match-wrapper.branch-line::after {
             content: '';
             position: absolute;
-            left: calc(var(--col-gap, 22px) / -2);
+            left: calc(var(--col-gap) * -0.5);
             top: 50%;
-            width: calc(var(--col-gap, 22px) / 2);
-            border-top: 1.5px solid #000;
-            box-sizing: border-box;
+            width: calc(var(--col-gap) * 0.5);
+            height: 1.5px;
+            background-color: #4b5563;
+            z-index: 1;
         }
 
-        .match-wrapper.straight-line::before {
-            content: '';
-            position: absolute;
-            left: calc(var(--col-gap, 22px) * -1);
-            top: 50%;
-            width: var(--col-gap, 22px);
-            border-top: 1.5px solid #000;
-            box-sizing: border-box;
-        }
-
-        .match-wrapper.qualifier-line::before {
-            content: '';
-            position: absolute;
-            left: calc(var(--col-gap, 22px) * -1);
-            top: 50%;
-            width: var(--col-gap, 22px);
-            height: 0;
-            border-top: 2.5px dashed #000000 !important;
-            transform: translateY(-50%);
-            box-sizing: border-box;
-        }
-
-        /* フェーズ通過枠（勝敗で2枠に分かれる二股 -[ コネクタ） */
-        .match-wrapper.qualifier-branch-group {
-            justify-content: center;
-            gap: var(--qual-branch-gap, 60px);
-        }
-        .match-wrapper.qualifier-branch-group::before {
-            content: '';
-            position: absolute;
-            left: calc(var(--col-gap, 22px) * -1);
-            top: 50%;
-            width: calc(var(--col-gap, 22px) / 2);
-            border-top: 2.5px dashed #000;
-            box-sizing: border-box;
-        }
-        .match-wrapper.qualifier-branch-group::after {
-            content: '';
-            position: absolute;
-            left: calc(var(--col-gap, 22px) / -2);
-            top: calc(50% - var(--qual-branch-half, 47px));
-            bottom: calc(50% - var(--qual-branch-half, 47px));
-            width: calc(var(--col-gap, 22px) / 2);
-            border-top: 2.5px dashed #000;
-            border-bottom: 2.5px dashed #000;
-            border-left: 2.5px dashed #000;
-            box-sizing: border-box;
-        }
-
+        /* 対戦カード本体 */
         .match-box {
             display: flex;
             align-items: center;
-            width: var(--col-w, 244px);
-            height: var(--match-box-h, 48px);
+            width: 100%;
+            height: var(--match-box-h);
             position: relative;
-            z-index: 10;
-            flex-shrink: 0;
             cursor: pointer;
-            transition: transform 0.08s ease;
+            z-index: 2;
+            transition: transform 0.1s ease;
         }
-        #preview-area .match-box:hover {
-            outline: 2px solid rgba(219, 39, 119, 0.55);
-            outline-offset: 2px;
-        }
-
-        /* 配信台マーキング：縦長にした角丸グレー破線枠 */
-        .match-box.stream-highlight::after {
-            content: '';
-            position: absolute;
-            top: -12px;
-            bottom: -12px;
-            left: -5px;
-            right: -5px;
-            border: 2px dashed #666666;
-            border-radius: 8px;
-            pointer-events: none;
-            z-index: 25;
-        }
-        .stream-badge-tag {
-            position: absolute;
-            top: -25px;
-            right: 0;
-            background-color: #ffffff;
-            color: #000000;
-            font-size: 10px;
-            font-weight: 700;
-            line-height: 1;
-            padding: 0;
-            border: 1.5px solid #4b5563;
-            border-radius: 3px;
-            white-space: nowrap;
-            z-index: 30;
-            pointer-events: none;
-            display: inline-flex;
-            align-items: stretch;
-            overflow: hidden;
-        }
-        .stream-badge-prefix {
-            background-color: #4b5563;
-            color: #ffffff;
-            padding: 2px 4px;
-            font-weight: 800;
-        }
-        .stream-badge-name {
-            background-color: #ffffff;
-            color: #000000;
-            padding: 2px 5px;
-            font-weight: 700;
-        }
-
-        .dummy-spacer-box {
-            width: var(--col-w, 244px);
-            height: var(--match-box-h, 48px);
-            flex-shrink: 0;
-        }
-
-        .drop-label-top {
-            position: absolute;
-            top: var(--drop-label-offset, -13px);
-            left: calc(var(--label-w, 25px) + var(--checkbox-w, 27px));
-            font-size: var(--drop-label-font, 11px);
-            font-weight: 500;
-            line-height: 1;
-            color: #000;
-            white-space: nowrap;
-        }
-        .drop-label-bottom {
-            position: absolute;
-            bottom: var(--drop-label-offset, -13px);
-            left: calc(var(--label-w, 25px) + var(--checkbox-w, 27px));
-            font-size: var(--drop-label-font, 11px);
-            font-weight: 500;
-            line-height: 1;
-            color: #000;
-            white-space: nowrap;
-        }
-
-        .qual-drop-label-top {
-            position: absolute;
-            top: var(--qual-top-offset, -14px);
-            left: 2px;
-            font-size: var(--qual-top-font, 11px);
-            font-weight: 500;
-            line-height: 1;
-            color: #000;
-            white-space: nowrap;
-        }
-        .qual-drop-label-bottom {
-            position: absolute;
-            bottom: var(--qual-bot-offset, -15px);
-            left: 2px;
-            font-size: var(--qual-bot-font, 11.5px);
-            font-weight: 700;
-            line-height: 1;
-            color: #000;
-            white-space: nowrap;
+        .match-box:hover {
+            filter: drop-shadow(0 0 3px rgba(219, 39, 119, 0.5));
         }
 
         .match-label {
+            width: var(--label-w);
+            height: calc(var(--match-box-h) * 0.52);
+            background-color: #4b5563;
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 11px;
             display: flex;
             align-items: center;
             justify-content: center;
-            width: var(--label-w, 25px);
-            height: var(--label-w, 25px);
-            background-color: #4b5563;
-            color: white;
-            font-weight: 700;
-            font-size: 11.5px;
-            border: 1.5px solid #000;
+            border: 1.5px solid #000000;
             border-right: none;
-            line-height: 1;
-            box-sizing: border-box;
             flex-shrink: 0;
+            box-sizing: border-box;
         }
 
         .main-box-area {
             display: flex;
-            width: calc(var(--col-w, 244px) - var(--label-w, 25px));
-            height: var(--match-box-h, 48px);
-            border: 1.5px solid #000;
-            background-color: white;
+            flex: 1;
+            height: 100%;
+            border: 1.5px solid #000000;
+            background-color: #ffffff;
             box-sizing: border-box;
+            min-width: 0;
         }
 
         .checkbox-container {
+            width: var(--checkbox-w);
+            border-right: 1px solid #000000;
             display: flex;
             align-items: center;
             justify-content: center;
-            width: var(--checkbox-w, 27px);
-            border-right: 1px solid #000;
-            box-sizing: border-box;
             flex-shrink: 0;
         }
         .checkbox-square {
-            width: 12px;
-            height: 12px;
-            border: 2px solid #666;
+            width: 13px;
+            height: 13px;
+            border: 1.5px solid #4b5563;
             border-radius: 2px;
-            box-sizing: border-box;
+            background-color: #ffffff;
         }
 
         .player-slots-area {
+            flex: 1;
             display: flex;
             flex-direction: column;
-            flex: 1;
+            border-right: 1px solid #000000;
             min-width: 0;
-            border-right: 1px solid #000;
-            box-sizing: border-box;
         }
+
         .player-slot {
             flex: 1;
-            padding: 0 var(--player-pad-x, 6px);
             display: flex;
             align-items: center;
-            font-size: var(--player-font, 14.5px);
-            font-weight: 500;
-            position: relative; 
-            line-height: 1.05;
-            min-height: 0;
+            padding: 0 var(--player-pad-x);
+            position: relative;
+            min-width: 0;
+            box-sizing: border-box;
         }
-        .player-slot:first-child { border-bottom: 1px solid #000; }
+        .player-slot:first-child {
+            border-bottom: 1px solid #000000;
+        }
 
         .player-name-text {
-            width: 100%;
+            font-size: var(--player-font);
+            font-weight: 600;
+            color: #000000;
+            white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            white-space: nowrap;
+            line-height: 1.1;
+            width: 100%;
         }
 
         .seed-label {
             position: absolute;
-            font-size: var(--seed-label-font, 10.5px);
-            font-weight: 500;
-            line-height: 1;
-            color: #000;
-            text-align: left;
             left: 3px;
+            font-size: var(--seed-label-font);
+            font-weight: 700;
+            color: #111827;
+            line-height: 1;
+            pointer-events: none;
         }
-        .player-slot:first-child .seed-label { top: var(--seed-label-offset, -11px); }
-        .player-slot:last-child .seed-label { bottom: var(--seed-label-offset, -11px); }
+        .player-slot:first-child .seed-label {
+            top: var(--seed-label-offset);
+        }
+        .player-slot:last-child .seed-label {
+            bottom: var(--seed-label-offset);
+        }
 
         .score-box-area {
+            width: 24px;
             display: flex;
             flex-direction: column;
-            width: calc(var(--match-box-h, 48px) / 2);
-            box-sizing: border-box;
             flex-shrink: 0;
         }
         .score-box {
             flex: 1;
-            min-height: 0;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 10.5px;
+            font-size: 11px;
             font-weight: 900;
             color: #000000;
             line-height: 1;
-            letter-spacing: -0.5px;
         }
-        .score-box:first-child { border-bottom: 1px solid #000; }
+        .score-box:first-child {
+            border-bottom: 1px solid #000000;
+        }
 
-        .qualifier-box {
-            display: flex;
-            flex-direction: column;
-            width: 174px;
-            border: 4px double #000;
-            background-color: white;
-            position: relative;
-            z-index: 10;
-            box-sizing: border-box;
-            flex-shrink: 0;
-        }
-        .qualifier-slot {
-            flex: 1;
-            padding: 0 8px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 13px;
+        .drop-label-top,
+        .drop-label-bottom {
+            position: absolute;
+            left: calc(var(--label-w) + var(--checkbox-w) + 4px);
+            font-size: var(--drop-label-font);
             font-weight: 700;
-            height: var(--qual-slot-h, 24px);
-            min-height: var(--qual-slot-h, 24px);
+            color: #111827;
             white-space: nowrap;
             line-height: 1;
-            box-sizing: border-box;
+            pointer-events: none;
+        }
+        .drop-label-top {
+            top: var(--drop-label-offset);
+        }
+        .drop-label-bottom {
+            bottom: var(--drop-label-offset);
         }
 
-        .checkin-table {
-            width: 356px;
-            border: 1.5px solid #000;
-            border-collapse: collapse;
+        /* 配信台ハイライト枠（白黒印刷対応） */
+        .match-box.stream-highlight {
+            outline: 2px dashed #4b5563;
+            outline-offset: 6px;
+            border-radius: 5px;
+        }
+        .stream-badge-tag {
+            position: absolute;
+            top: -19px;
+            right: -4px;
+            display: inline-flex;
+            align-items: stretch;
+            border: 1.5px solid #374151;
+            border-radius: 4px;
+            overflow: hidden;
             background-color: #ffffff;
-            flex-shrink: 0;
+            font-size: 9.5px;
+            font-weight: 800;
+            line-height: 1;
+            z-index: 6;
+            pointer-events: none;
         }
-        .checkin-table th {
-            font-size: 13.5px;
-            font-weight: 700;
-            text-align: center;
-            padding: 5px 8px;
-            border-bottom: 1.5px solid #000;
-            color: #000;
-            line-height: 1.2;
+        .stream-badge-prefix {
+            background-color: #374151;
+            color: #ffffff;
+            padding: 2px 5px;
+        }
+        .stream-badge-name {
+            color: #000000;
+            padding: 2px 5px;
+            max-width: 155px;
             white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
-        .checkin-table th:first-child {
-            width: 76px;
-            border-right: 1px solid #000;
+
+        /* 予選通過ノード */
+        .match-wrapper.qualifier-line::before {
+            content: '';
+            position: absolute;
+            left: calc(var(--col-gap) * -1);
+            top: 50%;
+            width: var(--col-gap);
+            height: 1.5px;
+            background-color: #4b5563;
         }
-        .checkin-table td {
-            height: 25px;
-            padding: 0 8px;
-            font-size: 13.5px;
-            font-weight: 500;
-            color: #000;
-            border-bottom: 1px dashed #555;
+
+        .match-wrapper.qualifier-branch-group {
+            flex-direction: column;
+            gap: var(--qual-branch-gap);
+            position: relative;
+        }
+        .match-wrapper.qualifier-branch-group::before {
+            content: '';
+            position: absolute;
+            left: calc(var(--col-gap) * -1);
+            top: 50%;
+            width: calc(var(--col-gap) * 0.5);
+            height: 1.5px;
+            background-color: #4b5563;
+        }
+        .match-wrapper.qualifier-branch-group::after {
+            content: '';
+            position: absolute;
+            left: calc(var(--col-gap) * -0.5);
+            top: calc(50% - var(--qual-branch-half));
+            height: calc(var(--qual-branch-half) * 2);
+            width: calc(var(--col-gap) * 0.5);
+            border-left: 1.5px solid #4b5563;
+            border-top: 1.5px solid #4b5563;
+            border-bottom: 1.5px solid #4b5563;
+        }
+
+        .qualifier-box {
+            width: 100%;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .qualifier-slot {
+            width: 100%;
+            height: var(--qual-slot-h);
+            border: 1.5px solid #000000;
+            background-color: #ffffff;
             box-sizing: border-box;
         }
-        .checkin-table tr:last-child td {
-            border-bottom: none;
+        .qual-drop-label-top {
+            position: absolute;
+            left: 3px;
+            top: var(--qual-top-offset);
+            font-size: var(--qual-top-font);
+            font-weight: 700;
+            color: #111827;
+            white-space: nowrap;
+            line-height: 1;
+        }
+        .qual-drop-label-bottom {
+            position: absolute;
+            left: 3px;
+            bottom: var(--qual-bot-offset);
+            font-size: var(--qual-bot-font);
+            font-weight: 800;
+            color: #000000;
+            white-space: nowrap;
+            line-height: 1;
+        }
+
+        /* Check-in 名簿テーブル */
+        .checkin-table {
+            border-collapse: collapse;
+            width: 344px;
+            background-color: #ffffff;
+            border: 1.5px solid #000000;
+            font-size: 12px;
+        }
+        .checkin-table th {
+            background-color: #f3f4f6;
+            border: 1px solid #000000;
+            padding: 4px 6px;
+            font-weight: 800;
+            text-align: center;
+            color: #000000;
+            font-size: 11.5px;
+        }
+        .checkin-table th:first-child {
+            width: 68px;
+        }
+        .checkin-table td {
+            border: 1px solid #9ca3af;
+            padding: 2px 6px;
+            height: 23px;
+            vertical-align: middle;
         }
         .checkin-table td:first-child {
-            border-right: 1px solid #000;
+            border-right: 1px solid #000000;
             text-align: center;
-            padding: 0;
         }
         .checkin-cell-inner {
             display: flex;
             align-items: center;
             justify-content: center;
-            height: 100%;
         }
         .gamertag-cell-text {
             display: block;
-            width: 264px;
+            max-width: 262px;
+            white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            white-space: nowrap;
-            line-height: 25px;
+            font-weight: 600;
+            color: #000000;
+            font-size: 12px;
+            line-height: 1.15;
         }
 
-        /* === ドラッグ可能な高機能テキストボックス用スタイル === */
+        /* 高機能ドラッグテキストボックス */
         .draggable-text-box {
             position: absolute;
-            z-index: 30;
-            border: 1px dashed #9ca3af;
-            background-color: rgba(255, 255, 255, 0.85);
-            border-radius: 4px;
-            min-width: 240px;
-            cursor: default;
-            user-select: text;
-        }
-        .draggable-text-box:hover {
-            border-color: #DB2777;
+            min-width: 140px;
+            max-width: 960px;
+            border: 1.5px dashed #DB2777;
+            background-color: rgba(255, 255, 255, 0.92);
+            border-radius: 6px;
+            padding: 4px 8px;
+            box-sizing: border-box;
         }
         .text-box-controls {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 4px;
-            background-color: #f3f4f6;
-            border-bottom: 1px solid #e5e7eb;
+            gap: 6px;
+            background-color: #fdf2f8;
+            border-bottom: 1px solid #fbcfe8;
+            margin: -4px -8px 4px -8px;
             padding: 3px 6px;
+            border-radius: 5px 5px 0 0;
+            font-size: 10.5px;
+            color: #9d174d;
             cursor: move;
-            font-size: 11px;
-            color: #4b5563;
-            border-radius: 3px 3px 0 0;
             user-select: none;
-            flex-wrap: nowrap;
         }
         .text-tool-btn {
+            padding: 1px 5px;
             border: 1px solid #d1d5db;
+            border-radius: 3px;
             background-color: #ffffff;
             color: #374151;
-            border-radius: 3px;
-            padding: 1px 5px;
             font-size: 10.5px;
-            line-height: 1.2;
             cursor: pointer;
-            transition: all 0.1s;
-            min-width: 20px;
-            text-align: center;
-        }
-        .text-tool-btn:hover {
-            border-color: #DB2777;
+            line-height: 1.2;
         }
         .text-tool-btn.active {
             background-color: #DB2777;
-            color: #ffffff;
             border-color: #DB2777;
+            color: #ffffff;
         }
         .text-size-input {
-            width: 44px;
+            width: 42px;
             border: 1px solid #d1d5db;
             border-radius: 3px;
             padding: 1px 3px;
             font-size: 10.5px;
-            text-align: center;
-            background-color: #ffffff;
+            text-align: right;
             color: #111827;
-            outline: none;
-        }
-        .text-size-input:focus {
-            border-color: #DB2777;
+            background-color: #ffffff;
         }
         .draggable-text-content {
-            padding: 6px 8px;
             outline: none;
-            min-height: 32px;
-            color: #000000;
-            line-height: 1.4;
             white-space: pre-wrap;
             word-break: break-word;
-            cursor: text;
-            user-select: text;
+            color: #000000;
+            line-height: 1.35;
+            min-height: 1.4em;
         }
-        /* 日本語フォントでも斜体(italic)が視覚的に傾くように補正 */
-        .draggable-text-content[style*="italic"],
-        .draggable-text-content i,
-        .draggable-text-content em,
-        .draggable-text-content span[style*="italic"] {
-            display: inline-block;
-            transform: skewX(-11deg);
-            font-style: italic;
+
+        /* エクスポート・PDF生成時のクリーン表示 */
+        .exporting .draggable-text-box {
+            border-color: transparent !important;
+            background-color: transparent !important;
+            padding: 0 !important;
         }
-        .draggable-text-content[style*="italic"] {
-            display: block;
+        .exporting .text-box-controls {
+            display: none !important;
+        }
+        .exporting .match-box:hover {
+            filter: none !important;
         }
     </style>
-
     <style id="dynamic-print-style"></style>
 </head>
-<body class="bg-gray-200 h-screen flex overflow-hidden relative">
-    <!-- 一般公開用：全面メンテナンスロック画面（enabled: true の時に表示） -->
-    <div id="maintenance-overlay" class="hidden fixed inset-0 bg-gray-900/95 z-[100] flex flex-col items-center justify-center p-6 text-center select-none">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-8 border-t-8 border-[#DB2777] flex flex-col items-center gap-4">
-            <div class="w-16 h-16 rounded-full bg-pink-50 border border-pink-200 flex items-center justify-center text-3xl">
-                🛠️
-            </div>
-            <h2 id="maintenance-title-display" class="text-2xl font-black text-gray-900">ただいまメンテナンス中です</h2>
-            <p id="maintenance-msg-display" class="text-sm text-gray-600 leading-relaxed whitespace-pre-line">
-                現在、システムの調整および不具合の修正作業を行っております。
-                ご不便をおかけいたしますが、復旧まで今しばらくお待ちください。
-            </p>
-            <div id="maintenance-eta-box" class="hidden w-full bg-amber-50 border border-amber-200 rounded-lg py-2.5 px-4 text-xs font-bold text-amber-900">
-                ⏰ 復旧見込み：<span id="maintenance-eta-display"></span>
-            </div>
-            <div class="w-full pt-4 mt-2 border-t border-gray-200 flex flex-col gap-1.5 text-xs text-gray-500">
-                <p>最新情報・お問い合わせ先</p>
-                <a href="https://x.com/Tesnoo_ssb" target="_blank" rel="noopener noreferrer" class="text-[#DB2777] font-bold hover:underline text-sm">
-                    X (Twitter): @Tesnoo_ssb ↗
+<body class="bg-gray-200 text-gray-800 h-screen w-screen flex overflow-hidden">
+
+    <!-- 起動時即時メンテナンス判定（app.js読込前・エラー時も確実にロック） -->
+    <script>
+        (function () {
+            const p = window.location.pathname.toLowerCase();
+            const h = window.location.hostname.toLowerCase();
+            const isDev = p.includes('/dev/') || p.endsWith('/dev') || p.includes('bracketprinter-dev') || h.includes('-dev') || h === 'localhost' || h === '127.0.0.1';
+            const stamp = Date.now();
+            const tryUrls = ['maintenance.json?t=' + stamp, '../maintenance.json?t=' + stamp];
+            (async function checkEarly() {
+                for (const u of tryUrls) {
+                    try {
+                        const res = await fetch(u, { cache: 'no-store' });
+                        if (res.ok) {
+                            const cfg = await res.json();
+                            if (cfg && cfg.enabled && !isDev) {
+                                window.addEventListener('DOMContentLoaded', () => {
+                                    const ov = document.getElementById('maintenance-overlay');
+                                    const t = document.getElementById('maintenance-title-display');
+                                    const m = document.getElementById('maintenance-msg-display');
+                                    const eb = document.getElementById('maintenance-eta-box');
+                                    const ed = document.getElementById('maintenance-eta-display');
+                                    if (t && cfg.title) t.textContent = cfg.title;
+                                    if (m && cfg.message) m.textContent = cfg.message;
+                                    if (eb && ed && cfg.eta && cfg.eta.trim()) {
+                                        ed.textContent = cfg.eta.trim();
+                                        eb.classList.remove('hidden');
+                                    }
+                                    if (ov) ov.classList.remove('hidden');
+                                });
+                            }
+                            break;
+                        }
+                    } catch (_) {}
+                }
+            })();
+        })();
+    </script>
+
+    <!-- 左サイドバーラッパー（デフォルト490px / 最小315px / 最大630px） -->
+    <div id="sidebar-wrapper" class="h-full bg-white border-r border-gray-300 shadow-lg flex flex-col">
+        <!-- 右外側のピンク色開閉ボタン -->
+        <button id="sidebar-toggle-btn" type="button" title="設定画面を閉じる">≪</button>
+        <!-- 横幅ドラッグ調整ハンドル -->
+        <div id="sidebar-resizer" title="ドラッグして設定画面の横幅を変更"></div>
+
+        <!-- スクロール可能な設定パネル本体（スクロールバー非表示） -->
+        <aside id="sidebar-panel" class="w-full h-full overflow-y-auto no-scrollbar p-4 flex flex-col gap-3.5 text-sm">
+
+            <!-- ヘッダー（ロゴ5回連続タップで所有者専用メンテナンス管理画面） -->
+            <div class="flex flex-col gap-2 shrink-0">
+                <div class="flex items-center justify-between gap-2">
+                    <div id="app-brand-header" class="flex items-center gap-2.5 cursor-pointer select-none" title="Bracket Printer">
+                        <img src="image/BracketPrinter_logo.png" onerror="this.onerror=null;this.src='../image/BracketPrinter_logo.png';" alt="Logo" class="w-8 h-8 object-contain">
+                        <h1 class="text-xl font-black tracking-tight text-gray-900">Bracket Printer</h1>
+                    </div>
+                    <button id="open-update-announce-btn" type="button" class="text-[11px] font-bold text-[#DB2777] bg-pink-50 hover:bg-pink-100 border border-pink-200 px-2.5 py-1 rounded-full transition shrink-0">
+                        📢 お知らせ
+                    </button>
+                </div>
+                <a href="how-to-use.html" target="_blank" rel="noopener noreferrer" class="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 bg-pink-50/70 hover:bg-pink-100 text-[#DB2777] border border-pink-200 rounded-md text-xs font-bold transition">
+                    <span>📖 使い方を確認する ↗</span>
                 </a>
             </div>
-            <!-- メンテナンス画面上からも5回タップで管理モーダルを開ける隠しトリガー -->
-            <button id="maintenance-secret-trigger" type="button" class="mt-2 text-[10px] text-gray-300 hover:text-gray-400 cursor-default">
-                Bracket Printer System
-            </button>
-        </div>
-    </div>
 
-    <!-- dev環境用：メンテナンスON時の上部通知バー -->
-    <div id="dev-maintenance-banner" class="hidden fixed top-2 right-4 z-[90] bg-amber-500 text-white text-xs font-bold px-3.5 py-1.5 rounded-full shadow-lg flex items-center gap-2">
-        <span>🛠️ 現在、一般公開サイトはメンテナンスモード中です（dev環境のため操作可能）</span>
-        <button id="dev-banner-open-admin-btn" type="button" class="bg-white text-amber-700 px-2 py-0.5 rounded-full text-[10px] font-black hover:bg-gray-100">
-            設定変更
-        </button>
-    </div>
-
-    <!-- 定期アップデート・お知らせ通知トースト（右下フロート表示） -->
-    <div id="update-announce-toast" class="hidden fixed bottom-5 right-5 z-[85] bg-white border-2 border-[#DB2777] rounded-xl shadow-2xl p-4 max-w-sm w-full flex flex-col gap-2 transition-all">
-        <div class="flex items-start justify-between gap-2">
-            <div class="flex items-center gap-2">
-                <span class="bg-[#DB2777] text-white text-[10px] font-black px-2 py-0.5 rounded-full">UPDATE</span>
-                <h4 id="update-toast-title" class="font-bold text-xs text-gray-900">アップデートのお知らせ</h4>
-            </div>
-            <button id="update-toast-close-btn" type="button" class="text-gray-400 hover:text-gray-700 font-bold text-sm leading-none">&times;</button>
-        </div>
-        <p id="update-toast-body" class="text-[11px] text-gray-600 leading-relaxed whitespace-pre-line"></p>
-        <div class="flex items-center justify-end gap-2 pt-1">
-            <button id="update-toast-detail-btn" type="button" class="text-[11px] font-bold text-[#DB2777] hover:underline">
-                詳細を確認
-            </button>
-            <a id="update-toast-download-link" href="https://github.com/Tesnoo/BracketPrinter/releases" target="_blank" rel="noopener noreferrer" class="hidden bg-[#DB2777] hover:bg-pink-700 text-white text-[11px] font-bold px-3 py-1 rounded shadow-sm transition">
-                最新版を入手 ↗
-            </a>
-        </div>
-    </div>
-
-    <!-- アップデート・定期アナウンス詳細モーダル -->
-    <div id="update-announce-modal" class="hidden fixed inset-0 bg-black/55 z-[105] flex items-center justify-center p-4">
-        <div class="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden border border-gray-200">
-            <div class="bg-[#DB2777] text-white px-4 py-3 flex justify-between items-center">
-                <h3 id="update-modal-title" class="font-bold text-sm flex items-center gap-1.5">
-                    <span>📢 Bracket Printer アップデート情報</span>
-                </h3>
-                <button id="update-modal-close-btn" type="button" class="text-pink-100 hover:text-white text-lg font-bold leading-none">&times;</button>
-            </div>
-            <div class="p-4 flex flex-col gap-3 text-xs">
-                <div class="flex items-center justify-between text-[11px] text-gray-500 border-b border-gray-200 pb-2">
-                    <span id="update-modal-version-badge" class="font-bold text-[#DB2777] bg-pink-50 border border-pink-200 px-2 py-0.5 rounded">ver 1.0.0</span>
-                    <span id="update-modal-date"></span>
+            <!-- 大会プリセット ＆ 大会名 -->
+            <div class="bg-white border border-gray-300 rounded-lg p-3 flex flex-col gap-2.5 shadow-sm shrink-0">
+                <div>
+                    <label for="preset-select" class="block text-xs font-bold text-gray-700 mb-1">大会プリセット（任意）</label>
+                    <select id="preset-select" class="w-full border border-gray-300 rounded p-1.5 text-xs font-semibold bg-white focus:outline-none focus:border-[#DB2777]">
+                        <option value="">プリセットを使用しない</option>
+                        <option value="Vic-Seekers">Vic-Seekers</option>
+                        <option value="クロブラ">クロブラ</option>
+                        <option value="IMPACT MAJOR">IMPACT MAJOR</option>
+                        <option value="テスト用">テスト用（Pool 6〜48検証）</option>
+                    </select>
                 </div>
-                <div id="update-modal-message" class="text-xs text-gray-700 leading-relaxed whitespace-pre-line max-h-60 overflow-y-auto"></div>
-                <div id="update-modal-highlights-box" class="hidden bg-gray-50 border border-gray-200 rounded-lg p-3 space-y-1">
-                    <p class="font-bold text-gray-800 text-[11px]">✨ 主な更新内容</p>
-                    <ul id="update-modal-highlights" class="list-disc list-inside text-[11px] text-gray-600 space-y-1"></ul>
-                </div>
-                <div class="flex justify-end gap-2 pt-2 border-t border-gray-200">
-                    <button id="update-modal-ok-btn" type="button" class="px-3.5 py-1.5 rounded border border-gray-300 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold">
-                        閉じる
+
+                <!-- ローカル .bp 読込ボタン -->
+                <div>
+                    <button id="load-bp-btn" type="button" class="w-full py-1.5 px-3 bg-white hover:bg-pink-50 text-[#DB2777] border border-pink-300 rounded text-xs font-bold transition">
+                        📂 作成したプリセットを読み込む (.bp)
                     </button>
-                    <a id="update-modal-download-btn" href="https://github.com/Tesnoo/BracketPrinter/releases" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 rounded bg-[#DB2777] hover:bg-pink-700 text-white font-bold shadow-sm">
-                        最新版をダウンロード (.exe) ↗
-                    </a>
+                    <input type="file" id="load-bp-input" accept=".bp,.json" class="hidden">
+                    <div id="preset-bp-status" class="hidden"></div>
+                </div>
+
+                <!-- クロブラ用タイトル選択 -->
+                <div id="kurobra-game-wrapper" class="hidden pt-1 border-t border-gray-200">
+                    <label for="kurobra-game-select" class="block text-xs font-bold text-gray-700 mb-1">競技タイトル（クロブラ）</label>
+                    <select id="kurobra-game-select" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white">
+                        <option value="sp">スマブラSP (Ultimate)</option>
+                        <option value="dx">スマブラDX (Melee)</option>
+                    </select>
+                </div>
+
+                <!-- テスト用プリセット形式選択 -->
+                <div id="test-preset-format-wrapper" class="hidden pt-1 border-t border-gray-200">
+                    <label for="test-preset-format-select" class="block text-xs font-bold text-gray-700 mb-1">トーナメント形式の選択</label>
+                    <select id="test-preset-format-select" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white font-semibold">
+                        <option value="double">ダブルエリミネーション</option>
+                        <option value="single">シングルエリミネーション</option>
+                    </select>
+                </div>
+
+                <!-- 大会ナンバリング -->
+                <div id="preset-number-wrapper" class="hidden pt-1 border-t border-gray-200">
+                    <label for="preset-number-input" class="block text-xs font-bold text-gray-700 mb-1">大会ナンバリング（半角数字）</label>
+                    <input type="text" id="preset-number-input" inputmode="numeric" placeholder="例: 1" class="w-full border border-gray-300 rounded p-1.5 text-xs font-mono">
+                </div>
+
+                <!-- 大会名 -->
+                <div class="pt-1 border-t border-gray-200">
+                    <label id="tournament-name-label" for="tournament-name-input" class="block text-xs font-bold text-gray-700 mb-1">大会名（任意）</label>
+                    <input type="text" id="tournament-name-input" placeholder="例: Vic-Seekers #1" class="w-full border border-gray-300 rounded p-1.5 text-xs focus:outline-none focus:border-[#DB2777]">
                 </div>
             </div>
-        </div>
-    </div>
 
-    <!-- 管理者専用：リモートメンテナンス切替モーダル（左上ロゴ5回連続クリックで起動） -->
-    <div id="maintenance-admin-modal" class="hidden fixed inset-0 bg-black/60 z-[110] flex items-center justify-center p-4">
-        <div class="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden border border-gray-200">
-            <div class="bg-gray-900 text-white px-4 py-3 flex justify-between items-center">
-                <h3 class="font-bold text-sm flex items-center gap-1.5">
-                    <span>🔐 メンテナンスモード管理（所有者専用）</span>
-                </h3>
-                <button id="maint-admin-close-btn" type="button" class="text-gray-400 hover:text-white text-lg font-bold leading-none">&times;</button>
-            </div>
-            <div class="p-4 flex flex-col gap-3.5 text-xs">
-                <p class="text-[11px] text-gray-600 leading-relaxed bg-gray-50 p-2.5 rounded border border-gray-200">
-                    GitHub APIを通じてリポジトリの <code class="font-mono font-bold text-[#DB2777]">maintenance.json</code> を直接更新します。リポジトリの書き込み権限を持つトークンのみが有効なため、第三者は一切操作できません。
-                </p>
-
-                <div class="flex flex-col gap-1">
-                    <label class="font-bold text-gray-700">GitHub Personal Access Token (repo権限)</label>
-                    <input type="password" id="maint-github-token" placeholder="ghp_... または github_pat_..." class="w-full border border-gray-300 rounded p-1.5 bg-white text-xs font-mono">
-                    <span class="text-[10px] text-gray-400">※入力したトークンはこの端末のブラウザ内にのみ保存されます</span>
+            <!-- 初期設定セクション -->
+            <div class="bg-white border border-gray-300 rounded-lg p-3 flex flex-col gap-3 shadow-sm shrink-0">
+                <div class="font-bold text-xs text-gray-800 border-b border-gray-200 pb-1.5 flex items-center gap-1.5">
+                    <span>⚙️ 初期設定</span>
                 </div>
 
-                <div class="flex flex-col gap-1">
-                    <label class="font-bold text-gray-700">対象リポジトリ (owner/repo)</label>
-                    <input type="text" id="maint-github-repo" value="Tesnoo/BracketPrinter" class="w-full border border-gray-300 rounded p-1.5 bg-white text-xs font-mono">
-                </div>
+                <!-- 1. 参加者データの取得 -->
+                <div class="space-y-2">
+                    <label class="block text-xs font-bold text-gray-800">1. 参加者データの取得（6〜48名対応）</label>
+                    <p class="text-[11px] font-bold text-gray-600">start.gg APIから取得</p>
 
-                <div class="pt-2 border-t border-gray-200 flex items-center justify-between bg-pink-50/60 p-2.5 rounded border border-pink-200">
+                    <div class="flex items-stretch border border-gray-300 rounded overflow-hidden">
+                        <span class="bg-gray-100 text-gray-700 text-[11px] font-bold px-2.5 flex items-center border-r border-gray-300 shrink-0">start.gg API token</span>
+                        <input type="password" id="startgg-token-input" placeholder="APIトークンを入力" class="flex-1 min-w-0 px-2 py-1.5 text-xs focus:outline-none">
+                    </div>
+                    <div id="token-error-msg" class="hidden"></div>
+
+                    <div class="flex items-stretch border border-gray-300 rounded overflow-hidden">
+                        <span class="bg-gray-100 text-gray-700 text-[11px] font-bold px-2.5 flex items-center border-r border-gray-300 shrink-0">Bracket URL</span>
+                        <input type="text" id="startgg-url-input" placeholder="例: https://www.start.gg/tournament/..." class="flex-1 min-w-0 px-2 py-1.5 text-xs focus:outline-none">
+                    </div>
+                    <div id="url-error-msg" class="hidden"></div>
+
+                    <button id="fetch-startgg-btn" type="button" class="w-full bg-[#DB2777] hover:bg-pink-700 text-white font-bold py-1.5 px-3 rounded text-xs shadow-sm transition">
+                        start.ggからデータを取得
+                    </button>
+                    <div id="api-status" class="hidden"></div>
+
+                    <div class="flex items-center gap-2 py-0.5">
+                        <div class="h-px bg-gray-200 flex-1"></div>
+                        <span class="text-[11px] text-gray-400 font-bold">または</span>
+                        <div class="h-px bg-gray-200 flex-1"></div>
+                    </div>
+
                     <div>
-                        <span class="font-bold text-gray-900 block text-sm">メンテナンスモードを有効にする</span>
-                        <span class="text-[10.5px] text-gray-500">ONにすると一般公開サイトの全操作をロックします</span>
+                        <label for="csv-upload" class="block text-[11px] font-bold text-gray-600 mb-1">シードCSVのアップロード</label>
+                        <input type="file" id="csv-upload" accept=".csv" class="block w-full text-xs text-gray-600 border border-gray-300 rounded cursor-pointer file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-xs file:font-bold file:bg-pink-50 file:text-[#DB2777] hover:file:bg-pink-100">
+                        <div id="csv-status" class="hidden"></div>
                     </div>
-                    <input type="checkbox" id="maint-enable-checkbox" class="w-5 h-5 accent-[#DB2777] cursor-pointer">
+
+                    <!-- フェーズ選択（複数フェーズ時） -->
+                    <div id="phase-select-wrapper" class="hidden bg-gray-50 p-2 rounded border border-gray-200">
+                        <label for="phase-select" class="block text-[11px] font-bold text-gray-700 mb-1">対象フェーズの選択</label>
+                        <select id="phase-select" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white font-semibold"></select>
+                    </div>
+
+                    <!-- 描画対象プールの選択 -->
+                    <div id="pool-select-wrapper" class="hidden bg-gray-50 p-2 rounded border border-gray-200">
+                        <label for="pool-select" class="block text-[11px] font-bold text-gray-700 mb-1">描画対象プールの選択</label>
+                        <select id="pool-select" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white font-semibold"></select>
+                    </div>
                 </div>
 
-                <div class="flex flex-col gap-1">
-                    <label class="font-bold text-gray-700">タイトル</label>
-                    <input type="text" id="maint-title-input" value="ただいまメンテナンス中です" class="w-full border border-gray-300 rounded p-1.5 bg-white text-xs">
+                <!-- 2. トーナメント形式 -->
+                <div class="pt-2 border-t border-gray-200">
+                    <label for="elim-format-select" class="block text-xs font-bold text-gray-800 mb-1">2. トーナメント形式の選択</label>
+                    <select id="elim-format-select" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white font-semibold">
+                        <option value="">選択してください</option>
+                        <option value="double">ダブルエリミネーション</option>
+                        <option value="single">シングルエリミネーション</option>
+                    </select>
                 </div>
 
-                <div class="flex flex-col gap-1">
-                    <label class="font-bold text-gray-700">表示メッセージ</label>
-                    <textarea id="maint-message-input" rows="3" class="w-full border border-gray-300 rounded p-1.5 bg-white text-xs leading-relaxed">現在、システムの調整および不具合の修正作業を行っております。
-ご不便をおかけいたしますが、復旧まで今しばらくお待ちください。</textarea>
+                <!-- 3. フェーズ通過人数（W8 / L16対応） -->
+                <div class="pt-2 border-t border-gray-200 space-y-1.5">
+                    <label class="block text-xs font-bold text-gray-800">3. フェーズ通過人数の指定</label>
+                    <p class="text-[11px] text-gray-500 leading-snug">Grand Final（シングルはFinal）まで進行する場合は、0人を選択してください。</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label for="winners-advance-count" class="block text-[11px] font-bold text-gray-600 mb-0.5">勝者側 (Winners)</label>
+                            <select id="winners-advance-count" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white font-semibold">
+                                <option value="">選択してください</option>
+                                <option value="0">0人</option>
+                                <option value="1">1人</option>
+                                <option value="2">2人</option>
+                                <option value="4">4人</option>
+                                <option value="8">8人</option>
+                            </select>
+                        </div>
+                        <div id="losers-advance-wrapper">
+                            <label for="losers-advance-count" class="block text-[11px] font-bold text-gray-600 mb-0.5">敗者側 (Losers)</label>
+                            <select id="losers-advance-count" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white font-semibold">
+                                <option value="">選択してください</option>
+                                <option value="0">0人</option>
+                                <option value="1">1人</option>
+                                <option value="2">2人</option>
+                                <option value="4">4人</option>
+                                <option value="8">8人</option>
+                                <option value="16">16人</option>
+                            </select>
+                        </div>
+                    </div>
                 </div>
 
-                <div class="flex flex-col gap-1">
-                    <label class="font-bold text-gray-700">復旧見込み（任意・空欄で非表示）</label>
-                    <input type="text" id="maint-eta-input" placeholder="例: 本日 21:00頃 / 未定" class="w-full border border-gray-300 rounded p-1.5 bg-white text-xs">
+                <!-- 4. 基本最大セット数 -->
+                <div class="pt-2 border-t border-gray-200 space-y-1.5">
+                    <label for="base-bo-select" class="block text-xs font-bold text-gray-800">4. 基本最大セット数の指定</label>
+                    <select id="base-bo-select" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white font-semibold">
+                        <option value="">選択してください</option>
+                        <option value="5">Bo5 / 3本先取</option>
+                        <option value="3">Bo3 / 2本先取</option>
+                        <option value="custom">カスタム（任意の奇数）</option>
+                    </select>
+                    <div id="custom-bo-container" class="hidden bg-gray-50 p-2 rounded border border-gray-200 space-y-1.5">
+                        <div class="flex gap-1.5">
+                            <input type="number" id="custom-bo-input" min="1" step="2" placeholder="例: 7" class="flex-1 border border-gray-300 rounded px-2 py-1 text-xs">
+                            <button id="custom-bo-apply-btn" type="button" class="bg-gray-700 hover:bg-gray-800 text-white text-xs font-bold px-3 py-1 rounded">確認</button>
+                        </div>
+                        <div id="custom-bo-error" class="hidden"></div>
+                        <div id="custom-bo-confirm-area" class="hidden bg-white p-2 rounded border border-pink-200 space-y-1.5 text-xs">
+                            <p id="custom-bo-confirm-text" class="font-bold text-gray-800 whitespace-pre-line"></p>
+                            <div class="flex gap-2">
+                                <button id="custom-bo-confirm-yes" type="button" class="flex-1 bg-[#DB2777] text-white font-bold py-1 rounded text-xs">確定する</button>
+                                <button id="custom-bo-confirm-no" type="button" class="flex-1 bg-gray-200 text-gray-700 font-bold py-1 rounded text-xs">やり直す</button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
-                <p id="maint-admin-status" class="text-[11px] font-bold hidden whitespace-pre-line leading-relaxed"></p>
+                <!-- 5. ラウンド途中の最大セット数変更 -->
+                <div class="pt-2 border-t border-gray-200 space-y-1.5">
+                    <label class="block text-xs font-bold text-gray-800">5. ラウンド途中の最大セット数変更</label>
+                    <div class="flex items-center gap-4 text-xs">
+                        <label class="flex items-center gap-1 cursor-pointer font-semibold">
+                            <input type="radio" name="change-mode" value="no" checked class="accent-[#DB2777]"> 変更しない
+                        </label>
+                        <label class="flex items-center gap-1 cursor-pointer font-semibold">
+                            <input type="radio" name="change-mode" value="yes" class="accent-[#DB2777]"> 変更する
+                        </label>
+                    </div>
+                    <div id="round-change-container" class="hidden bg-gray-50 p-2.5 rounded border border-gray-200 space-y-2.5 text-xs">
+                        <div class="space-y-1">
+                            <span class="font-bold text-gray-700 block">勝者側 (Winners) の変更開始ラウンド</span>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <select id="winners-round-select" class="border border-gray-300 rounded p-1 text-xs bg-white">
+                                    <option value="none">勝者側は変更しない</option>
+                                </select>
+                                <select id="winners-bo-select" class="border border-gray-300 rounded p-1 text-xs bg-white">
+                                    <option value="5">Bo5 (3先)</option>
+                                    <option value="3">Bo3 (2先)</option>
+                                    <option value="custom">カスタム</option>
+                                </select>
+                            </div>
+                            <input type="number" id="winners-custom-input" min="1" step="2" placeholder="奇数を入力 (例: 7)" class="hidden w-full border border-gray-300 rounded p-1 text-xs mt-1">
+                            <div id="winners-custom-error" class="hidden"></div>
+                        </div>
 
-                <div class="flex justify-end gap-2 pt-2 border-t border-gray-200">
-                    <button id="maint-admin-cancel-btn" type="button" class="px-3 py-1.5 rounded border border-gray-300 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold">
-                        閉じる
-                    </button>
-                    <button id="maint-admin-save-btn" type="button" class="px-4 py-1.5 rounded bg-[#DB2777] hover:bg-pink-700 text-white font-bold shadow-sm">
-                        GitHubへ即時反映する
-                    </button>
+                        <div id="losers-round-change-block" class="space-y-1 pt-2 border-t border-gray-200">
+                            <span class="font-bold text-gray-700 block">敗者側 (Losers) の変更開始ラウンド</span>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <select id="losers-round-select" class="border border-gray-300 rounded p-1 text-xs bg-white">
+                                    <option value="none">敗者側は変更しない</option>
+                                </select>
+                                <select id="losers-bo-select" class="border border-gray-300 rounded p-1 text-xs bg-white">
+                                    <option value="5">Bo5 (3先)</option>
+                                    <option value="3">Bo3 (2先)</option>
+                                    <option value="custom">カスタム</option>
+                                </select>
+                            </div>
+                            <input type="number" id="losers-custom-input" min="1" step="2" placeholder="奇数を入力 (例: 7)" class="hidden w-full border border-gray-300 rounded p-1 text-xs mt-1">
+                            <div id="losers-custom-error" class="hidden"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 6. 通過先フェーズ名の入力 -->
+                <div class="pt-2 border-t border-gray-200">
+                    <label for="target-phase-input" class="block text-xs font-bold text-gray-800 mb-1">6. 通過先フェーズ名の入力</label>
+                    <input type="text" id="target-phase-input" placeholder="例: Day2 / TOP192" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white focus:outline-none focus:border-[#DB2777]">
                 </div>
             </div>
-        </div>
-    </div>
 
-    <!-- 左側：操作パネル＆外側開閉ボタン・幅変更ハンドル -->
-    <div id="sidebar-wrapper" style="width: 490px; min-width: 315px; max-width: 630px;">
-        <div id="sidebar-panel" class="shrink-0 bg-white shadow-lg overflow-y-auto z-20 h-full">
-            <div class="p-5 flex flex-col gap-4">
-                <div id="app-brand-header" class="flex items-center justify-between gap-2 shrink-0 select-none" title="Bracket Printer">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <img src="image/BracketPrinter_logo.png" onerror="this.onerror=null;this.src='../image/BracketPrinter_logo.png';" alt="Bracket Printer Logo" class="w-8 h-8 object-contain cursor-pointer shrink-0">
-                        <h1 class="text-2xl font-bold text-gray-800 truncate">Bracket Printer</h1>
-                    </div>
-                    <button id="open-update-info-btn" type="button" class="text-[10px] font-bold text-[#DB2777] bg-pink-50 hover:bg-pink-100 border border-pink-200 px-2 py-1 rounded transition shrink-0">
-                        📢 更新情報
-                    </button>
-                </div>
+            <!-- ブラケット描画 ＆ 作業状態復元ボタン -->
+            <div class="flex flex-col gap-2 shrink-0">
+                <button id="generate-btn" type="button" disabled class="w-full shrink-0 bg-gray-300 text-gray-500 px-4 py-2 rounded shadow transition font-bold text-sm cursor-not-allowed">
+                    ブラケットを描画する
+                </button>
+                <button id="restore-session-btn" type="button" disabled class="w-full bg-gray-200 text-gray-400 border border-gray-300 px-3 py-1.5 rounded transition font-bold text-xs cursor-not-allowed">
+                    🔄 直前の作業状態を復元する
+                </button>
+                <div id="restore-session-status" class="hidden"></div>
+                <div id="generate-error-msg" class="hidden"></div>
+            </div>
 
-                <!-- 使い方ガイドを開くボタン -->
-                <a href="https://tesnoo.github.io/BracketPrinter/dev/how-to-use.html" target="_blank" rel="noopener noreferrer" class="w-full bg-pink-50 hover:bg-pink-100 text-[#DB2777] border border-pink-200 font-bold py-2 px-3 rounded shadow-sm transition text-xs flex items-center justify-center gap-1.5 shrink-0">
-                    <span>📖 使い方を確認する</span>
-                    <span class="text-[10px]">↗</span>
-                </a>
-
-                <div class="flex flex-col gap-2 bg-gray-50 p-2.5 rounded border border-gray-200 text-xs shrink-0">
-                    <div class="flex flex-col gap-1.5">
-                        <label class="font-bold text-gray-700">大会プリセット（任意）</label>
-                        <select id="preset-select" class="w-full border border-gray-300 rounded p-1.5 bg-white text-xs">
-                            <option value="" selected>プリセットを使用しない</option>
-                            <option value="Vic-Seekers">Vic-Seekers</option>
-                            <option value="クロブラ">クロブラ</option>
-                            <option value="IMPACT MAJOR">IMPACT MAJOR</option>
-                            <option value="テスト用">テスト用</option>
-                        </select>
-                        <input type="file" id="load-bp-input" accept=".bp,application/json" class="hidden">
-                        <button id="load-bp-btn" type="button" class="w-full bg-white hover:bg-pink-50 text-[#DB2777] border border-pink-300 font-bold py-1.5 px-2 rounded transition text-[11px] flex items-center justify-center gap-1 shadow-sm">
-                            <span>📂 作成したプリセットを読み込む (.bp)</span>
+            <!-- 印刷オプション（アコーディオン） -->
+            <div class="bg-white border border-gray-300 rounded-lg overflow-hidden shadow-sm shrink-0">
+                <button type="button" class="accordion-toggle w-full px-3 py-2.5 bg-gray-50 hover:bg-gray-100 flex items-center justify-between text-xs font-bold text-gray-800 transition">
+                    <span class="flex items-center gap-1.5">
+                        <span>🖨️ 印刷オプション</span>
+                        <span id="print-rec-status-badge" class="bg-pink-100 text-[#DB2777] border border-pink-200 text-[10px] px-1.5 py-0.5 rounded font-bold">★推奨設定</span>
+                    </span>
+                    <span class="accordion-arrow transition-transform duration-150">▼</span>
+                </button>
+                <div class="p-3 flex-col gap-2.5 border-t border-gray-200 text-xs" style="display: none;">
+                    <div class="bg-pink-50/60 border border-pink-200 rounded p-2 text-[11px] text-gray-700 flex flex-col gap-1">
+                        <span id="print-rec-reason-text" class="font-bold text-[#DB2777]">💡 13〜24人 トーナメントの推奨設定</span>
+                        <button id="reset-print-rec-btn" type="button" class="hidden self-start text-[10px] bg-white border border-pink-300 text-[#DB2777] px-2 py-0.5 rounded font-bold hover:bg-pink-100">
+                            ★ 推奨設定に戻す
                         </button>
-                        <p id="preset-bp-status" class="text-[10.5px] font-bold hidden whitespace-pre-line leading-relaxed"></p>
                     </div>
 
-                    <div id="kurobra-game-wrapper" class="hidden flex flex-col gap-1 pt-1 border-t border-gray-200">
-                        <label class="text-[11px] font-semibold text-gray-700">競技タイトルの選択</label>
-                        <select id="kurobra-game-select" class="w-full border border-gray-300 rounded p-1 bg-white text-xs">
-                            <option value="sp" selected>スマブラSP（WSF / LQF以降Bo5）</option>
-                            <option value="dx">スマブラDX（全試合Bo5）</option>
-                        </select>
-                    </div>
-
-                    <!-- テスト用プリセット専用：トーナメント形式選択プルダウン -->
-                    <div id="test-preset-format-wrapper" class="hidden flex flex-col gap-1 pt-1 border-t border-gray-200">
-                        <label class="text-[11px] font-semibold text-gray-700">トーナメント形式の選択</label>
-                        <select id="test-preset-format-select" class="w-full border border-gray-300 rounded p-1 bg-white text-xs">
-                            <option value="double" selected>ダブルエリミネーション</option>
-                            <option value="single">シングルエリミネーション</option>
-                        </select>
-                    </div>
-
-                    <div id="preset-number-wrapper" class="hidden flex flex-col gap-1 pt-1 border-t border-gray-200">
-                        <label class="text-[11px] font-semibold text-gray-700">大会ナンバリング（半角数字）</label>
-                        <input type="text" id="preset-number-input" inputmode="numeric" placeholder="例: 1" class="w-full border border-gray-300 rounded p-1.5 bg-white text-xs">
-                    </div>
-
-                    <div class="flex flex-col gap-1 pt-1 border-t border-gray-200">
-                        <label id="tournament-name-label" class="font-bold text-gray-700">大会名（任意）</label>
-                        <input type="text" id="tournament-name-input" placeholder="例: Vic-Seekers #1" class="w-full border border-gray-300 rounded p-1.5 bg-white text-xs">
-                    </div>
-                </div>
-
-                <!-- 初期設定枠 -->
-                <div id="initial-settings-box" class="border-2 border-gray-300 rounded-lg p-3.5 bg-gray-50/50 flex flex-col gap-3.5 shrink-0">
-                    <div class="flex items-center gap-1.5 border-b border-gray-300 pb-1.5">
-                        <span class="text-sm font-bold text-gray-800">⚙️ 初期設定</span>
-                    </div>
-
-                    <div class="flex flex-col gap-2 shrink-0">
-                        <label class="block text-xs font-bold text-gray-700">1. 参加者データの取得（6〜48名対応）</label>
-
-                        <span class="text-xs font-semibold text-gray-600">start.gg APIから取得</span>
-                        <div class="flex flex-col gap-1.5">
-                            <div class="flex items-stretch border border-gray-300 rounded overflow-hidden bg-white">
-                                <span class="bg-gray-100 text-gray-700 text-[11px] font-semibold px-2 py-1.5 border-r border-gray-300 whitespace-nowrap flex items-center">
-                                    start.gg API token
-                                </span>
-                                <input type="password" id="startgg-token-input" placeholder="未入力" class="flex-1 px-2 py-1 text-xs outline-none min-w-0">
-                            </div>
-                            <p id="token-error-msg" class="text-[11px] text-red-600 font-bold hidden whitespace-pre-line leading-relaxed"></p>
-
-                            <div class="flex items-stretch border border-gray-300 rounded overflow-hidden bg-white">
-                                <span class="bg-gray-100 text-gray-700 text-[11px] font-semibold px-2 py-1.5 border-r border-gray-300 whitespace-nowrap flex items-center">
-                                    Bracket URL
-                                </span>
-                                <input type="text" id="startgg-url-input" placeholder="例: https://www.start.gg/tournament/..." class="flex-1 px-2 py-1 text-xs outline-none min-w-0">
-                            </div>
-                            <p id="url-error-msg" class="text-[11px] text-red-600 font-bold hidden whitespace-pre-line leading-relaxed"></p>
-
-                            <button id="fetch-startgg-btn" type="button" class="bg-[#DB2777] hover:bg-pink-700 text-white text-xs font-bold py-1.5 px-3 rounded shadow-sm transition">
-                                start.ggからデータを取得
-                            </button>
-                        </div>
-
-                        <p id="api-status" class="text-[11px] text-gray-500 hidden whitespace-pre-line leading-relaxed"></p>
-
-                        <div class="flex items-center gap-2 my-0.5">
-                            <hr class="flex-1 border-gray-300">
-                            <span class="text-[11px] text-gray-400 font-bold">または</span>
-                            <hr class="flex-1 border-gray-300">
-                        </div>
-
-                        <span class="text-xs font-semibold text-gray-600">シードCSVのアップロード</span>
-                        <input type="file" id="csv-upload" accept=".csv" class="block w-full text-xs text-gray-500 file:mr-2 file:py-1.5 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-pink-50 file:text-[#DB2777] hover:file:bg-pink-100 cursor-pointer border border-gray-300 rounded bg-white">
-                        
-                        <p id="csv-status" class="text-[11px] text-gray-500 hidden whitespace-pre-line leading-relaxed"></p>
-
-                        <div id="phase-select-wrapper" class="hidden flex flex-col gap-1 mt-0.5 bg-white p-2 rounded border border-gray-200 text-xs">
-                            <label class="text-[11px] font-semibold text-gray-700">対象フェーズの選択</label>
-                            <select id="phase-select" class="w-full border border-gray-300 rounded p-1 bg-white text-xs"></select>
-                        </div>
-
-                        <div id="pool-select-wrapper" class="hidden flex flex-col gap-1 mt-0.5 bg-white p-2 rounded border border-gray-200 text-xs">
-                            <label class="text-[11px] font-semibold text-gray-700">描画対象プールの選択</label>
-                            <select id="pool-select" class="w-full border border-gray-300 rounded p-1 bg-white text-xs"></select>
-                        </div>
-                    </div>
-
-                    <hr class="border-gray-200 shrink-0">
-
-                    <div class="flex flex-col gap-1.5 text-xs shrink-0">
-                        <label class="font-bold text-gray-700">2. トーナメント形式の選択</label>
-                        <select id="elim-format-select" class="w-full border border-gray-300 rounded p-1.5 bg-white">
-                            <option value="" disabled selected>選択してください</option>
-                            <option value="double">ダブルエリミネーション</option>
-                            <option value="single">シングルエリミネーション</option>
-                        </select>
-                    </div>
-
-                    <div class="flex flex-col gap-1.5 text-xs shrink-0">
-                        <label class="font-bold text-gray-700">3. フェーズ通過人数の指定</label>
-                        <p class="text-[10.5px] text-gray-500 leading-snug">Grand Final（シングルはFinal）まで進行する場合は、0人を選択してください。</p>
-                        <div class="grid grid-cols-2 gap-2 mt-0.5">
-                            <div>
-                                <span class="text-[11px] text-gray-500 block mb-0.5">勝者側 (Winners)</span>
-                                <select id="winners-advance-count" class="w-full border border-gray-300 rounded p-1 bg-white">
-                                    <option value="" disabled selected>選択してください</option>
-                                    <option value="0">0人</option>
-                                    <option value="1">1人</option>
-                                    <option value="2">2人</option>
-                                    <option value="4">4人</option>
-                                    <option value="8">8人</option>
-                                </select>
-                            </div>
-                            <div id="losers-advance-wrapper">
-                                <span class="text-[11px] text-gray-500 block mb-0.5">敗者側 (Losers)</span>
-                                <select id="losers-advance-count" class="w-full border border-gray-300 rounded p-1 bg-white">
-                                    <option value="" disabled selected>選択してください</option>
-                                    <option value="0">0人</option>
-                                    <option value="1">1人</option>
-                                    <option value="2">2人</option>
-                                    <option value="4">4人</option>
-                                    <option value="8">8人</option>
-                                    <option value="16">16人</option>
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="flex flex-col gap-2 text-xs shrink-0">
-                        <label class="font-bold text-gray-700">4. 基本最大セット数の指定</label>
-                        <select id="base-bo-select" class="w-full border border-gray-300 rounded p-1.5 bg-white">
-                            <option value="" disabled selected>選択してください</option>
-                            <option value="5">Bo5 / 3本先取</option>
-                            <option value="3">Bo3 / 2本先取</option>
-                            <option value="custom">その他（カスタム）</option>
-                        </select>
-
-                        <div id="custom-bo-container" class="hidden flex flex-col gap-2 bg-white p-2 rounded border border-gray-200">
-                            <label class="text-[11px] font-semibold text-gray-600">最大セット数を入力（奇数の半角数字）</label>
-                            <div class="flex gap-1">
-                                <input type="text" id="custom-bo-input" placeholder="例: 9" class="flex-1 border border-gray-300 rounded p-1 text-xs">
-                                <button id="custom-bo-apply-btn" type="button" class="bg-[#DB2777] hover:bg-pink-700 text-white px-2 py-1 rounded font-bold">確認</button>
-                            </div>
-                            <p id="custom-bo-error" class="text-[11px] text-red-600 font-bold hidden whitespace-pre-line leading-relaxed"></p>
-                            <div id="custom-bo-confirm-area" class="hidden flex flex-col gap-1.5 mt-1 pt-1.5 border-t border-gray-200">
-                                <span id="custom-bo-confirm-text" class="text-[11px] font-bold text-[#DB2777]"></span>
-                                <div class="flex gap-1">
-                                    <button id="custom-bo-confirm-yes" type="button" class="flex-1 bg-green-600 hover:bg-green-700 text-white py-0.5 rounded font-bold">確定</button>
-                                    <button id="custom-bo-confirm-no" type="button" class="flex-1 bg-gray-400 hover:bg-gray-500 text-white py-0.5 rounded font-bold">再入力</button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="flex flex-col gap-2 text-xs shrink-0">
-                        <label class="font-bold text-gray-700">5. ラウンド途中の最大セット数変更</label>
-                        <div class="flex gap-4">
-                            <label class="flex items-center gap-1 cursor-pointer">
-                                <input type="radio" name="change-mode" value="no" checked class="accent-[#DB2777]"> 変更しない
-                            </label>
-                            <label class="flex items-center gap-1 cursor-pointer">
-                                <input type="radio" name="change-mode" value="yes" class="accent-[#DB2777]"> 変更する
-                            </label>
-                        </div>
-
-                        <div id="round-change-container" class="hidden flex flex-col gap-2.5 bg-white p-2.5 rounded border border-gray-200">
-                            <div class="flex flex-col gap-1">
-                                <span class="text-[11px] font-semibold text-gray-700">変更開始ラウンド（勝者側）</span>
-                                <select id="winners-round-select" class="w-full border border-gray-300 rounded p-1 bg-white text-[11px]">
-                                    <option value="none" selected>勝者側は変更しない</option>
-                                </select>
-                                <div class="flex items-center gap-1 mt-1">
-                                    <select id="winners-bo-select" class="flex-1 border border-gray-300 rounded p-1 bg-white text-[11px]">
-                                        <option value="5" selected>Bo5 / 3本先取</option>
-                                        <option value="3">Bo3 / 2本先取</option>
-                                        <option value="custom">その他（カスタム）</option>
-                                    </select>
-                                    <input type="text" id="winners-custom-input" placeholder="奇数" class="hidden w-12 border border-gray-300 rounded p-1 text-xs text-center">
-                                </div>
-                                <p id="winners-custom-error" class="text-[11px] text-red-600 font-bold hidden whitespace-pre-line leading-relaxed"></p>
-                            </div>
-
-                            <div id="losers-round-change-block" class="flex flex-col gap-1 pt-1 border-t border-gray-200">
-                                <span class="text-[11px] font-semibold text-gray-700">変更開始ラウンド（敗者側）</span>
-                                <select id="losers-round-select" class="w-full border border-gray-300 rounded p-1 bg-white text-[11px]">
-                                    <option value="none" selected>敗者側は変更しない</option>
-                                </select>
-                                <div class="flex items-center gap-1 mt-1">
-                                    <select id="losers-bo-select" class="flex-1 border border-gray-300 rounded p-1 bg-white text-[11px]">
-                                        <option value="5" selected>Bo5 / 3本先取</option>
-                                        <option value="3">Bo3 / 2本先取</option>
-                                        <option value="custom">その他（カスタム）</option>
-                                    </select>
-                                    <input type="text" id="losers-custom-input" placeholder="奇数" class="hidden w-12 border border-gray-300 rounded p-1 text-xs text-center">
-                                </div>
-                                <p id="losers-custom-error" class="text-[11px] text-red-600 font-bold hidden whitespace-pre-line leading-relaxed"></p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div id="target-phase-wrapper" class="flex flex-col gap-1 text-xs shrink-0">
-                        <label class="font-bold text-gray-700">6. 通過先フェーズ名の入力</label>
-                        <input type="text" id="target-phase-input" value="" placeholder="例: Day2 / TOP192" class="border border-gray-300 rounded p-1.5 text-xs bg-white">
-                    </div>
-                </div>
-
-                <div class="flex flex-col gap-1.5 shrink-0">
-                    <button id="generate-btn" disabled class="w-full bg-gray-300 text-gray-500 px-4 py-2 rounded shadow transition font-bold text-sm cursor-not-allowed">
-                        ブラケットを描画する
-                    </button>
-                    <button id="restore-session-btn" type="button" disabled class="w-full bg-gray-200 text-gray-400 border border-gray-300 px-3 py-1.5 rounded transition font-bold text-xs cursor-not-allowed">
-                        🔄 直前の作業状態を復元する
-                    </button>
-                    <p id="restore-session-status" class="text-[10.5px] font-bold hidden whitespace-pre-line leading-relaxed"></p>
-                    <p id="generate-error-msg" class="text-[11px] text-red-600 font-bold hidden whitespace-pre-line leading-relaxed"></p>
-                </div>
-
-                <hr class="border-gray-200 shrink-0">
-
-                <!-- 印刷オプション -->
-                <div class="border border-gray-200 rounded-lg shrink-0">
-                    <button type="button" class="accordion-toggle w-full flex justify-between items-center p-2.5 bg-gray-50 hover:bg-gray-100 font-bold text-xs text-gray-700 transition rounded-t-lg">
-                        <span class="flex items-center gap-1.5">
-                            <span>🖨️ 印刷オプション</span>
-                            <span id="print-rec-status-badge" class="bg-pink-100 text-[#DB2777] border border-pink-200 text-[10px] px-1.5 py-0.5 rounded font-bold">★推奨設定</span>
-                        </span>
-                        <i class="accordion-arrow not-italic transform transition-transform duration-200 inline-block">▼</i>
-                    </button>
-                    <div class="accordion-content bg-white px-3 py-2.5 flex flex-col gap-2.5 text-xs border-t border-gray-200 rounded-b-lg" style="display: none;">
-                        <div id="print-rec-reason-box" class="bg-pink-50 border border-pink-200 rounded p-1.5 text-[11px] text-pink-900 flex items-center justify-between">
-                            <span id="print-rec-reason-text">💡 13〜24人 トーナメントの推奨設定</span>
-                            <button id="reset-print-rec-btn" type="button" class="hidden text-[10px] bg-[#DB2777] text-white px-1.5 py-0.5 rounded font-bold hover:bg-pink-700 transition">推奨に戻す</button>
-                        </div>
-
+                    <div class="grid grid-cols-2 gap-2">
                         <div>
-                            <div class="flex justify-between items-center mb-0.5">
-                                <label class="block font-semibold text-gray-600">用紙サイズ</label>
-                                <span id="rec-size-badge" class="text-[10px] font-bold text-[#DB2777] bg-pink-50 px-1.5 py-0.2 rounded border border-pink-200">★推奨: A3</span>
+                            <div class="flex items-center justify-between mb-0.5">
+                                <label for="print-size" class="font-bold text-gray-700 text-[11px]">用紙サイズ</label>
+                                <span id="rec-size-badge" class="text-[10px] text-[#DB2777] font-bold">★推奨: A3</span>
                             </div>
-                            <select id="print-size" class="w-full border border-gray-300 rounded p-1 bg-white">
+                            <select id="print-size" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white">
                                 <option value="A3" selected>A3 ★推奨</option>
                                 <option value="B4">B4</option>
                                 <option value="A4">A4</option>
@@ -1167,452 +965,440 @@
                             </select>
                         </div>
                         <div>
-                            <div class="flex justify-between items-center mb-0.5">
-                                <label class="block font-semibold text-gray-600">印刷の向き</label>
-                                <span id="rec-orientation-badge" class="text-[10px] font-bold text-[#DB2777] bg-pink-50 px-1.5 py-0.2 rounded border border-pink-200">★推奨: 横</span>
+                            <div class="flex items-center justify-between mb-0.5">
+                                <label for="print-orientation" class="font-bold text-gray-700 text-[11px]">用紙の向き</label>
+                                <span id="rec-orientation-badge" class="text-[10px] text-[#DB2777] font-bold">★推奨: 横</span>
                             </div>
-                            <select id="print-orientation" class="w-full border border-gray-300 rounded p-1 bg-white">
+                            <select id="print-orientation" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white">
                                 <option value="landscape" selected>横 (Landscape) ★推奨</option>
                                 <option value="portrait">縦 (Portrait)</option>
                             </select>
                         </div>
-                        <div>
-                            <div class="flex justify-between items-center mb-0.5">
-                                <label class="block font-semibold text-gray-600">余白設定</label>
-                                <span class="text-[10px] font-bold text-[#DB2777] bg-pink-50 px-1.5 py-0.2 rounded border border-pink-200">★推奨: 標準</span>
-                            </div>
-                            <select id="print-margin" class="w-full border border-gray-300 rounded p-1 bg-white">
-                                <option value="standard" selected>標準 ★推奨</option>
-                                <option value="wide">広い</option>
-                                <option value="narrow">狭い</option>
-                            </select>
-                        </div>
-
-                        <div class="pt-1.5 border-t border-gray-200">
-                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-gray-700">
-                                <input type="checkbox" id="show-phase-name-checkbox" checked class="accent-[#DB2777]">
-                                <span>ヘッダーにフェーズ名を表示する</span>
-                            </label>
-                        </div>
                     </div>
-                </div>
 
-                <!-- 描画オプション -->
-                <div class="border border-gray-200 rounded-lg shrink-0">
-                    <button type="button" class="accordion-toggle w-full flex justify-between items-center p-2.5 bg-gray-50 hover:bg-gray-100 font-bold text-xs text-gray-700 transition rounded-t-lg">
-                        <span>🎨 描画オプション（任意）</span>
-                        <i class="accordion-arrow not-italic transform transition-transform duration-200 inline-block">▼</i>
-                    </button>
-                    <div class="accordion-content bg-white px-3 py-2.5 flex flex-col gap-2.5 text-xs border-t border-gray-200 rounded-b-lg" style="display: none;">
-                        <div>
-                            <div class="flex justify-between items-center mb-0.5">
-                                <label class="block font-semibold text-gray-600">右下にロゴを追加</label>
-                                <button id="clear-logo-btn" type="button" class="hidden text-[10px] text-red-500 hover:underline">クリア</button>
-                            </div>
-                            <input type="file" id="logo-upload" accept="image/png" class="block w-full text-[10px] text-gray-500 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:bg-gray-100 file:text-gray-700 hover:file:bg-gray-200 cursor-pointer border border-gray-300 rounded">
-                            <p id="logo-status" class="text-[10px] text-green-600 font-bold mt-0.5 hidden whitespace-pre-line leading-relaxed"></p>
-                            <span class="text-[10px] text-gray-400 mt-0.5 block">※PNGファイルのみ対応（縦上限160px・超過時は自動縮小。カラー非対応）</span>
-                        </div>
-                        <div>
-                            <label class="block font-semibold text-gray-600 mb-0.5">テキストの追加</label>
-                            <button id="add-text-btn" type="button" class="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-1.5 px-2 rounded border border-gray-300 transition text-center">
-                                + テキストボックスを追加
-                            </button>
-                            <p id="text-box-status" class="text-[10px] text-blue-600 font-bold mt-0.5 hidden whitespace-pre-line leading-relaxed"></p>
-                            <span class="text-[10px] text-gray-400 mt-0.5 block">※文字の一部をドラッグまたはShift+矢印で選択してサイズ・装飾を個別変更できます</span>
-                        </div>
-                        <div class="pt-2 border-t border-gray-200 flex flex-col gap-1.5">
-                            <label class="font-semibold text-gray-600">対戦カード個別設定（DQ / 配信台）</label>
-                            <div class="grid grid-cols-2 gap-1.5">
-                                <button id="clear-dq-overrides-btn" type="button" class="bg-gray-100 hover:bg-red-50 text-gray-700 hover:text-red-600 border border-gray-300 hover:border-red-300 rounded py-1 px-2 text-[10.5px] font-bold transition text-center">
-                                    DQリセット
-                                </button>
-                                <button id="clear-stream-overrides-btn" type="button" class="bg-gray-100 hover:bg-red-50 text-gray-700 hover:text-red-600 border border-gray-300 hover:border-red-300 rounded py-1 px-2 text-[10.5px] font-bold transition text-center">
-                                    配信台リセット
-                                </button>
-                            </div>
-                            <p class="text-[10px] text-gray-500 leading-relaxed">
-                                💡 ブラケット描画後、プレビュー上の<strong>対戦カードをクリック</strong>すると「事前DQの記入」および「配信台ラベルの設定」を行えます。
-                            </p>
-
-                            <!-- 配信台・DQ設定の一覧確認パネル -->
-                            <div class="mt-1 bg-gray-50 border border-gray-200 rounded p-2 flex flex-col gap-1">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-[10.5px] font-bold text-gray-700">📋 設定中のDQ・配信台一覧</span>
-                                    <span id="match-overrides-count-badge" class="text-[10px] bg-gray-200 text-gray-700 px-1.5 py-0.2 rounded font-bold">0件</span>
-                                </div>
-                                <div id="match-overrides-summary-list" class="max-h-36 overflow-y-auto flex flex-col gap-1 text-[10.5px] text-gray-500 pt-0.5">
-                                    <p class="text-[10px] text-gray-400">現在設定されているDQ・配信台はありません</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <hr class="border-gray-200 shrink-0">
-
-                <div class="flex flex-col gap-1.5 shrink-0">
-                    <div class="flex justify-between items-center">
-                        <label class="text-xs font-bold text-gray-700">プレビュー表示倍率</label>
-                        <span id="zoom-value" class="text-xs font-mono font-bold text-gray-600">45%</span>
-                    </div>
-                    <input type="range" id="zoom-slider" min="20" max="120" value="45" step="1" class="w-full accent-[#DB2777] cursor-pointer">
-                    <div class="flex gap-2 mt-0.5">
-                        <button id="zoom-fit-btn" type="button" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold py-1 px-2 rounded border border-gray-300 transition">
-                            画面に合わせる
-                        </button>
-                        <button id="zoom-reset-btn" type="button" class="bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold py-1 px-2 rounded border border-gray-300 transition">
-                            100%
-                        </button>
-                    </div>
-                </div>
-
-                <hr class="border-gray-200 shrink-0">
-
-                <div class="flex flex-col gap-2 pb-2 shrink-0">
-                    <button id="export-btn" type="button" class="bg-green-600 text-white px-4 py-2 rounded shadow hover:bg-green-700 transition font-bold text-sm">
-                        画像として保存(.jpg)
-                    </button>
-                    <button id="export-pdf-btn" type="button" class="bg-[#FA8534] text-white px-4 py-2 rounded shadow hover:bg-orange-600 transition font-bold text-sm">
-                        現在のプールをPDF出力
-                    </button>
-                    <button id="export-all-pdf-btn" type="button" class="bg-[#DB2777] text-white px-4 py-2 rounded shadow hover:bg-pink-700 transition font-bold text-sm">
-                        全プールをPDF一括出力
-                    </button>
-                    <button id="save-bp-btn" type="button" class="bg-gray-800 text-white px-4 py-2 rounded shadow hover:bg-gray-900 transition font-bold text-xs mt-1 flex items-center justify-center gap-1.5">
-                        <span>💾 オリジナルのプリセットを作成する</span>
-                    </button>
-                    <p id="export-error-msg" class="text-[11px] text-red-600 font-bold hidden whitespace-pre-line leading-relaxed"></p>
-                </div>
-            </div>
-        </div>
-        <!-- ドラッグで横幅を変更するリサイズバー -->
-        <div id="sidebar-resizer" title="左右にドラッグして設定画面の横幅を変更 (315px〜630px)"></div>
-        <!-- サイドバー外側に配置された開閉ボタン -->
-        <button id="sidebar-toggle-btn" type="button" title="設定画面を閉じる / 開く">≪</button>
-    </div>
-
-    <!-- 右側：プレビュー＆描画領域 -->
-    <div id="preview-viewport" class="flex-1 p-6 bg-gray-200">
-        <div id="preview-scale-wrapper" class="inline-block" style="transform: scale(0.45); width: 1063px; height: 752px;">
-            <div id="preview-area" class="shadow-md text-gray-800 relative">
-                <div id="preview-placeholder" class="flex flex-col items-center justify-center flex-1 text-gray-400 font-bold text-4xl gap-4 text-center px-8">
-                    <p>⚠️ プレビューを表示できません。</p>
-                    <p class="text-2xl font-medium text-gray-500">初期設定を完了し、「ブラケットを描画する」を押してください</p>
-                </div>
-
-                <div id="preview-header" class="hidden border-b-2 border-gray-800 pb-1.5 mb-2.5 flex justify-between items-end shrink-0">
                     <div>
-                        <h2 id="pool-title" class="text-2xl font-bold">Pool 1 - Double Elimination (24 players)</h2>
-                        <p id="pool-subtitle" class="text-sm text-gray-600 font-medium">Winners side qualifier: 1 / Losers side qualifier: 2</p>
+                        <label for="print-margin" class="block font-bold text-gray-700 text-[11px] mb-0.5">印刷余白</label>
+                        <select id="print-margin" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white">
+                            <option value="standard" selected>標準（推奨）</option>
+                            <option value="narrow">狭い</option>
+                            <option value="wide">広い</option>
+                        </select>
                     </div>
-                    <div class="text-right text-xs text-gray-600 leading-snug font-medium">
-                        <p>https://tesnoo.github.io/BracketPrinter/</p>
-                        <p>Contact: @Tesnoo_ssb</p>
-                    </div>
+
+                    <label class="flex items-center gap-1.5 pt-1 border-t border-gray-200 cursor-pointer font-semibold text-gray-700">
+                        <input type="checkbox" id="show-phase-name-checkbox" checked class="accent-[#DB2777]">
+                        <span>タイトルにフェーズ名を表示する</span>
+                    </label>
                 </div>
-
-                <div id="main-sheet-body" class="hidden flex-1 flex flex-col relative w-full">
-                    <div id="bracket-container" class="flex flex-col justify-between w-full"></div>
-                    <div id="checkin-roster-container" class="absolute top-0 right-0 z-10"></div>
-                </div>
-
-                <div id="logo-display-container" class="hidden absolute z-20 pointer-events-none" style="bottom: 8px; right: 10px;"></div>
-
-                <div id="custom-texts-layer" class="absolute inset-0 pointer-events-none"></div>
             </div>
-        </div>
+
+            <!-- 描画オプション（アコーディオン） -->
+            <div class="bg-white border border-gray-300 rounded-lg overflow-hidden shadow-sm shrink-0">
+                <button type="button" class="accordion-toggle w-full px-3 py-2.5 bg-gray-50 hover:bg-gray-100 flex items-center justify-between text-xs font-bold text-gray-800 transition">
+                    <span>🎨 描画オプション（ロゴ・テキスト・DQ/配信台）</span>
+                    <span class="accordion-arrow transition-transform duration-150">▼</span>
+                </button>
+                <div class="p-3 flex-col gap-3 border-t border-gray-200 text-xs" style="display: none;">
+                    <!-- ロゴ追加 -->
+                    <div class="space-y-1.5">
+                        <label for="logo-upload" class="block font-bold text-gray-700">🖼️ 右下にロゴを追加（白黒PNGのみ）</label>
+                        <input type="file" id="logo-upload" accept="image/png" class="block w-full text-xs text-gray-600 border border-gray-300 rounded cursor-pointer file:mr-2 file:py-1 file:px-2.5 file:border-0 file:text-xs file:font-bold file:bg-pink-50 file:text-[#DB2777]">
+                        <div id="logo-status" class="hidden"></div>
+                        <button id="clear-logo-btn" type="button" class="hidden text-[11px] text-red-600 hover:underline font-bold">× ロゴを削除する</button>
+                    </div>
+
+                    <!-- テキストボックス追加 -->
+                    <div class="pt-2 border-t border-gray-200 space-y-1.5">
+                        <label class="block font-bold text-gray-700">📝 自由テキストボックス（部分装飾対応）</label>
+                        <button id="add-text-btn" type="button" class="w-full bg-gray-800 hover:bg-gray-900 text-white font-bold py-1.5 px-3 rounded text-xs transition">
+                            ＋ テキストボックスを追加
+                        </button>
+                        <div id="text-box-status" class="hidden"></div>
+                    </div>
+
+                    <!-- 設定中のDQ・配信台一覧＆リセット -->
+                    <div class="pt-2 border-t border-gray-200 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-gray-700">📋 設定中のDQ・配信台一覧</span>
+                            <span id="match-overrides-count-badge" class="bg-gray-200 text-gray-700 text-[10px] font-bold px-1.5 py-0.5 rounded">0件</span>
+                        </div>
+                        <div id="match-overrides-summary-list" class="max-h-36 overflow-y-auto bg-gray-50 border border-gray-200 rounded p-2 flex flex-col gap-1">
+                            <p class="text-[10px] text-gray-400">現在設定されているDQ・配信台はありません</p>
+                        </div>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button id="clear-dq-overrides-btn" type="button" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold py-1 px-2 rounded text-[11px] transition">
+                                🚫 DQをリセット
+                            </button>
+                            <button id="clear-stream-overrides-btn" type="button" class="bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-300 font-bold py-1 px-2 rounded text-[11px] transition">
+                                📺 配信台をリセット
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 出力ボタン ＆ プリセット作成 -->
+            <div class="flex flex-col gap-2 pt-1 pb-4 shrink-0">
+                <button id="export-btn" type="button" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded shadow text-xs transition">
+                    画像として保存 (.jpg)
+                </button>
+                <button id="export-pdf-btn" type="button" class="w-full bg-[#FA8534] hover:bg-orange-600 text-white font-bold py-2 px-4 rounded shadow text-xs transition">
+                    現在のプールをPDF出力
+                </button>
+                <button id="export-all-pdf-btn" type="button" class="w-full bg-[#DB2777] hover:bg-pink-700 text-white font-bold py-2 px-4 rounded shadow text-xs transition">
+                    全プールをPDF一括出力
+                </button>
+                <div id="export-error-msg" class="hidden"></div>
+
+                <div class="pt-2 border-t border-gray-200 mt-1">
+                    <button id="save-bp-btn" type="button" class="w-full bg-white hover:bg-gray-100 text-gray-700 border border-gray-300 font-bold py-1.5 px-3 rounded text-xs transition">
+                        💾 オリジナルのプリセットを作成する (.bp)
+                    </button>
+                </div>
+            </div>
+
+        </aside>
     </div>
 
-    <!-- 対戦カード個別編集モーダル -->
-    <div id="match-edit-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-lg shadow-xl w-full max-w-md overflow-hidden border border-gray-200">
-            <div class="bg-gray-800 text-white px-4 py-2.5 flex justify-between items-center">
-                <h3 id="modal-match-title" class="font-bold text-sm">Match A の設定</h3>
-                <button id="modal-close-btn" type="button" class="text-gray-300 hover:text-white text-lg font-bold leading-none">&times;</button>
+    <!-- 右側メインプレビュー領域 -->
+    <main class="flex-1 h-full flex flex-col min-w-0 bg-gray-200 relative overflow-hidden">
+        <!-- 開発環境用メンテナンス通知バナー -->
+        <div id="dev-maintenance-banner" class="hidden bg-amber-500 text-white px-4 py-1.5 text-xs font-bold flex items-center justify-between shadow z-20 shrink-0">
+            <span>⚠️ 現在、公開サイトは【メンテナンスモード ON】です（開発環境のため操作をバイパス中）</span>
+            <button id="dev-banner-open-admin-btn" type="button" class="bg-white/20 hover:bg-white/30 px-2.5 py-0.5 rounded text-[11px] font-bold">
+                管理画面を開く
+            </button>
+        </div>
+
+        <!-- ズームコントロールバー -->
+        <div class="bg-white/95 border-b border-gray-300 px-4 py-2 pl-12 flex items-center justify-between gap-4 shrink-0 z-10 shadow-sm text-xs">
+            <div class="flex items-center gap-2 text-gray-600 font-semibold">
+                <span class="hidden sm:inline">💡 対戦カードをクリックでDQ・配信台を設定 / ドラッグで視点移動</span>
             </div>
-            <div class="p-4 flex flex-col gap-4 text-xs">
-                <div class="flex flex-col gap-2">
-                    <label class="font-bold text-gray-800 text-sm flex items-center gap-1.5">
-                        <span>🚫 事前確定DQの記入</span>
-                    </label>
-                    <p class="text-[10.5px] text-gray-500 leading-relaxed">
-                        選択したプレイヤーのスコア欄に「DQ」を記入します。<br>
-                        不戦勝側は「✔」となり次ラウンドへ自動進行し、勝者側の敗者は敗者側へ自動落下します。
-                    </p>
-                    <div class="flex flex-col gap-1.5 bg-gray-50 p-2.5 rounded border border-gray-200">
-                        <label class="flex items-center justify-between cursor-pointer py-1 border-b border-gray-200">
-                            <span id="modal-p1-label" class="font-semibold text-gray-700 truncate pr-2">上段 (Player 1)</span>
-                            <span class="flex items-center gap-1 shrink-0 font-bold text-red-600">
+            <div class="flex items-center gap-2 shrink-0">
+                <span class="font-bold text-gray-600">表示倍率:</span>
+                <input type="range" id="zoom-slider" min="20" max="150" value="60" class="w-24 sm:w-32 accent-[#DB2777] cursor-pointer">
+                <span id="zoom-value" class="font-mono font-bold w-10 text-right text-gray-800">60%</span>
+                <button id="zoom-fit-btn" type="button" class="bg-gray-100 hover:bg-gray-200 border border-gray-300 px-2 py-1 rounded font-bold text-gray-700">全体表示</button>
+                <button id="zoom-reset-btn" type="button" class="bg-gray-100 hover:bg-gray-200 border border-gray-300 px-2 py-1 rounded font-bold text-gray-700">100%</button>
+            </div>
+        </div>
+
+        <!-- スクロール可能なプレビュービューポート（スクロールバー非表示） -->
+        <div id="preview-viewport" class="flex-1 overflow-auto no-scrollbar p-6 flex items-start justify-start">
+            <div id="preview-scale-wrapper" style="transform-origin: top left;">
+                <div id="preview-area" class="shadow-xl border border-gray-300" style="width: 1400px; min-height: 990px; padding: 12px 14px;">
+
+                    <!-- 未描画時のプレースホルダー -->
+                    <div id="preview-placeholder" class="flex-1 flex flex-col items-center justify-center text-gray-400 select-none py-32">
+                        <p class="text-xl font-black text-gray-500">⚠️ プレビューを表示できません。</p>
+                        <p class="text-sm font-semibold mt-2 text-gray-400">初期設定を完了し、「ブラケットを描画する」を押してください</p>
+                    </div>
+
+                    <!-- シートヘッダー -->
+                    <div id="preview-header" class="hidden border-b-2 border-gray-800 pb-1.5 mb-2.5 flex justify-between items-end shrink-0">
+                        <div>
+                            <h2 id="pool-title" class="text-2xl font-bold text-gray-900"></h2>
+                            <p id="pool-subtitle" class="text-sm text-gray-600 font-medium"></p>
+                        </div>
+                        <div class="text-right text-xs text-gray-600 leading-snug font-medium">
+                            <p>https://tesnoo.github.io/BracketPrinter/</p>
+                            <p>Contact: @Tesnoo_ssb</p>
+                        </div>
+                    </div>
+
+                    <!-- ブラケット ＆ 名簿本体 -->
+                    <div id="main-sheet-body" class="hidden flex-1 flex flex-col relative w-full">
+                        <div id="bracket-container" class="flex flex-col justify-between w-full"></div>
+                        <div id="checkin-roster-container" class="absolute top-0 right-0 z-10"></div>
+                    </div>
+
+                    <!-- 右下ロゴ配置コンテナ -->
+                    <div id="logo-display-container" class="hidden absolute z-20 pointer-events-none"></div>
+
+                    <!-- ドラッグ自由テキストレイヤー -->
+                    <div id="custom-texts-layer" class="absolute inset-0 z-30 pointer-events-none"></div>
+
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- PDF一括出力用の非表示レンダリング領域 -->
+    <div id="batch-print-container" class="hidden"></div>
+
+    <!-- 対戦カード個別編集モーダル（DQ・配信台） -->
+    <div id="match-edit-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-md overflow-hidden">
+            <div class="bg-gray-800 text-white px-4 py-3 flex items-center justify-between">
+                <h3 id="modal-match-title" class="font-bold text-sm">対戦カード設定</h3>
+                <button id="modal-close-btn" type="button" class="text-gray-300 hover:text-white font-bold text-lg leading-none">×</button>
+            </div>
+            <div class="p-4 space-y-4 text-xs">
+                <div class="space-y-2">
+                    <p class="font-bold text-gray-800">🚫 事前確定DQの記入</p>
+                    <div class="bg-gray-50 border border-gray-200 rounded-lg p-3 space-y-2">
+                        <label class="flex items-center justify-between cursor-pointer border-b border-gray-200 pb-2">
+                            <span id="modal-p1-label" class="font-semibold text-gray-800 truncate pr-2">上段 (Player 1)</span>
+                            <span class="flex items-center gap-1.5 text-red-600 font-bold shrink-0">
                                 <input type="checkbox" id="modal-p1-dq" class="accent-red-600 w-4 h-4"> DQ
                             </span>
                         </label>
-                        <label class="flex items-center justify-between cursor-pointer py-1">
-                            <span id="modal-p2-label" class="font-semibold text-gray-700 truncate pr-2">下段 (Player 2)</span>
-                            <span class="flex items-center gap-1 shrink-0 font-bold text-red-600">
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <span id="modal-p2-label" class="font-semibold text-gray-800 truncate pr-2">下段 (Player 2)</span>
+                            <span class="flex items-center gap-1.5 text-red-600 font-bold shrink-0">
                                 <input type="checkbox" id="modal-p2-dq" class="accent-red-600 w-4 h-4"> DQ
                             </span>
                         </label>
                     </div>
                 </div>
 
-                <div id="modal-stream-section" class="flex flex-col gap-2 pt-3 border-t border-gray-200">
-                    <div class="flex items-center justify-between">
-                        <label class="font-bold text-gray-800 text-sm flex items-center gap-1.5">
-                            <span>📺 配信台ラベルの設定</span>
-                        </label>
-                    </div>
-
-                    <div id="modal-stream-controls" class="flex flex-col gap-2.5 bg-gray-100/80 p-2.5 rounded border border-gray-300">
+                <div class="space-y-2 pt-2 border-t border-gray-200">
+                    <p class="font-bold text-gray-800">📺 配信台ラベルの設定</p>
+                    <div class="bg-gray-50 border border-gray-200 rounded-lg p-3 space-y-2">
                         <label class="flex items-center gap-2 cursor-pointer font-bold text-gray-800">
                             <input type="checkbox" id="modal-stream-enable" class="accent-[#DB2777] w-4 h-4">
                             <span>この対戦カードを「配信台」に設定する</span>
                         </label>
-                        <div class="flex flex-col gap-1">
-                            <span class="text-[11px] font-semibold text-gray-700">配信チャンネル名</span>
-                            <input type="text" id="modal-stream-channel" placeholder="例: EGS_Smash / EastGeekSmash" class="w-full border border-gray-300 rounded p-1.5 bg-white text-xs">
-                            <div id="modal-stream-suggestions" class="flex flex-wrap gap-1 mt-0.5"></div>
+                        <div>
+                            <label for="modal-stream-channel" class="block text-[11px] font-bold text-gray-600 mb-1">配信チャンネル名（任意）</label>
+                            <input type="text" id="modal-stream-channel" placeholder="例: East Geek Smash" class="w-full border border-gray-300 rounded p-1.5 text-xs bg-white">
                         </div>
+                        <div id="modal-stream-suggestions" class="flex flex-wrap gap-1 pt-1"></div>
                     </div>
                 </div>
 
                 <div class="flex justify-end gap-2 pt-2 border-t border-gray-200">
-                    <button id="modal-cancel-btn" type="button" class="px-3 py-1.5 rounded border border-gray-300 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold">
-                        キャンセル
-                    </button>
-                    <button id="modal-save-btn" type="button" class="px-4 py-1.5 rounded bg-[#DB2777] hover:bg-pink-700 text-white font-bold shadow-sm">
-                        設定を反映
-                    </button>
+                    <button id="modal-cancel-btn" type="button" class="px-4 py-1.5 rounded border border-gray-300 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold">キャンセル</button>
+                    <button id="modal-save-btn" type="button" class="px-4 py-1.5 rounded bg-[#DB2777] hover:bg-pink-700 text-white font-bold shadow">設定を反映</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- 複数プールPDF一括生成用の非表示コンテナ -->
-    <div id="batch-print-container" class="hidden"></div>
+    <!-- メンテナンス中オーバーレイ（一般公開サイト用） -->
+    <div id="maintenance-overlay" class="hidden fixed inset-0 bg-gray-900/95 z-[100] flex items-center justify-center p-6 text-center">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-8 space-y-5">
+            <div class="flex justify-center">
+                <img src="image/BracketPrinter_logo.png" onerror="this.onerror=null;this.src='../image/BracketPrinter_logo.png';" alt="Bracket Printer" class="w-16 h-16 object-contain">
+            </div>
+            <div class="space-y-2">
+                <span class="inline-block bg-pink-100 text-[#DB2777] text-xs font-black px-3 py-1 rounded-full">MAINTENANCE</span>
+                <h2 id="maintenance-title-display" class="text-2xl font-black text-gray-900">ただいまメンテナンス中です</h2>
+            </div>
+            <p id="maintenance-msg-display" class="text-sm text-gray-600 whitespace-pre-line leading-relaxed">
+                現在、システムの調整および不具合の修正作業を行っております。
+                ご不便をおかけいたしますが、復旧まで今しばらくお待ちください。
+            </p>
+            <div id="maintenance-eta-box" class="hidden bg-pink-50 border border-pink-200 rounded-lg p-3 text-xs">
+                <span class="font-bold text-gray-600">復旧見込み：</span>
+                <span id="maintenance-eta-display" class="font-black text-[#DB2777] ml-1"></span>
+            </div>
+            <div class="pt-3 border-t border-gray-100 flex flex-col items-center gap-2">
+                <a href="https://x.com/Tesnoo_ssb" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-[#DB2777] hover:underline">
+                    最新情報はこちら (@Tesnoo_ssb) ↗
+                </a>
+                <p id="maintenance-secret-trigger" class="text-[10px] text-gray-300 select-none cursor-default mt-2">
+                    Bracket Printer System
+                </p>
+            </div>
+        </div>
+    </div>
 
-    <!-- 分割スクリプト読み込み（1: ブラケット描画エンジン / 2: メインアプリ制御） -->
+    <!-- 所有者専用メンテナンス管理モーダル（GitHub API連携） -->
+    <div id="maintenance-admin-modal" class="hidden fixed inset-0 bg-black/60 z-[120] flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-md overflow-hidden">
+            <div class="bg-gray-900 text-white px-4 py-3 flex items-center justify-between">
+                <h3 class="font-bold text-sm">🔐 メンテナンスモード管理（所有者専用）</h3>
+                <button id="maint-admin-close-btn" type="button" class="text-gray-400 hover:text-white font-bold text-lg leading-none">×</button>
+            </div>
+            <div class="p-4 space-y-3 text-xs">
+                <p class="text-[11px] text-gray-500 leading-relaxed">
+                    GitHubリポジトリの書き込み権限を使って <code>maintenance.json</code> を直接更新します（第三者からの切り替えは不可能です）。
+                </p>
+                <div>
+                    <label for="maint-github-token" class="block font-bold text-gray-700 mb-1">GitHub Personal Access Token</label>
+                    <input type="password" id="maint-github-token" placeholder="github_pat_... または ghp_..." class="w-full border border-gray-300 rounded p-1.5 text-xs">
+                </div>
+                <div>
+                    <label for="maint-github-repo" class="block font-bold text-gray-700 mb-1">対象リポジトリ</label>
+                    <input type="text" id="maint-github-repo" value="Tesnoo/BracketPrinter" class="w-full border border-gray-300 rounded p-1.5 text-xs font-mono">
+                </div>
+                <div class="pt-2 border-t border-gray-200">
+                    <label class="flex items-center gap-2 cursor-pointer font-bold text-red-600 bg-red-50 border border-red-200 rounded p-2.5">
+                        <input type="checkbox" id="maint-enable-checkbox" class="accent-red-600 w-4 h-4">
+                        <span>メンテナンスモードを有効にする（公開サイトをロック）</span>
+                    </label>
+                </div>
+                <div>
+                    <label for="maint-title-input" class="block font-bold text-gray-700 mb-1">見出しタイトル</label>
+                    <input type="text" id="maint-title-input" class="w-full border border-gray-300 rounded p-1.5 text-xs">
+                </div>
+                <div>
+                    <label for="maint-message-input" class="block font-bold text-gray-700 mb-1">表示メッセージ</label>
+                    <textarea id="maint-message-input" rows="3" class="w-full border border-gray-300 rounded p-1.5 text-xs"></textarea>
+                </div>
+                <div>
+                    <label for="maint-eta-input" class="block font-bold text-gray-700 mb-1">復旧見込み時刻（任意）</label>
+                    <input type="text" id="maint-eta-input" placeholder="例: 本日 21:00頃" class="w-full border border-gray-300 rounded p-1.5 text-xs">
+                </div>
+                <div id="maint-admin-status" class="hidden"></div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-gray-200">
+                    <button id="maint-admin-cancel-btn" type="button" class="px-3 py-1.5 rounded border border-gray-300 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold">閉じる</button>
+                    <button id="maint-admin-save-btn" type="button" class="px-4 py-1.5 rounded bg-[#DB2777] hover:bg-pink-700 text-white font-bold shadow">GitHubへ即時反映する</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Web版 定期アップデートアナウンス トースト通知 -->
+    <div id="update-announce-toast" class="hidden fixed bottom-5 right-5 z-[90] max-w-sm w-[calc(100%-2.5rem)] bg-white border-2 border-[#DB2777] rounded-xl shadow-2xl p-4 text-xs">
+        <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+                <span class="bg-[#DB2777] text-white text-[10px] font-black px-2 py-0.5 rounded-full">UPDATE</span>
+                <span id="toast-update-version" class="font-bold text-gray-500 text-[11px]"></span>
+            </div>
+            <button id="toast-update-close-btn" type="button" class="text-gray-400 hover:text-gray-700 font-bold text-base leading-none">×</button>
+        </div>
+        <p id="toast-update-title" class="font-black text-gray-900 text-sm mt-1.5"></p>
+        <p id="toast-update-msg" class="text-gray-600 mt-1 leading-relaxed"></p>
+        <div class="flex justify-end gap-2 mt-3">
+            <button id="toast-update-detail-btn" type="button" class="bg-[#DB2777] hover:bg-pink-700 text-white font-bold px-3 py-1.5 rounded shadow-sm transition">
+                詳細を見る
+            </button>
+        </div>
+    </div>
+
+    <!-- Web版 アップデート詳細モーダル -->
+    <div id="update-announce-modal" class="hidden fixed inset-0 bg-black/50 z-[95] flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-md overflow-hidden">
+            <div class="bg-[#DB2777] text-white px-4 py-3 flex items-center justify-between">
+                <h3 id="modal-update-title" class="font-bold text-sm">📢 アップデートのお知らせ</h3>
+                <button id="modal-update-close-btn" type="button" class="text-white/80 hover:text-white font-bold text-lg leading-none">×</button>
+            </div>
+            <div class="p-5 space-y-3 text-xs text-gray-700">
+                <div class="flex items-center justify-between border-b border-gray-100 pb-2">
+                    <span id="modal-update-version" class="font-black text-[#DB2777]">ver 1.0.0</span>
+                    <span id="modal-update-date" class="text-gray-400 font-semibold"></span>
+                </div>
+                <p id="modal-update-message" class="whitespace-pre-line leading-relaxed"></p>
+                <div id="modal-update-highlights-box" class="bg-pink-50/70 border border-pink-200 rounded-lg p-3 space-y-1.5">
+                    <p class="font-bold text-gray-900 text-[11px]">✨ 主な更新内容</p>
+                    <ul id="modal-update-highlights" class="list-disc list-inside space-y-1 text-gray-700"></ul>
+                </div>
+                <div class="flex justify-end pt-2 border-t border-gray-100">
+                    <button id="modal-update-ok-btn" type="button" class="bg-gray-800 hover:bg-gray-900 text-white font-bold px-4 py-1.5 rounded">閉じる</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ブラケット描画エンジン ＆ アプリ本体 -->
     <script src="bracket-engine.js"></script>
     <script src="app.js"></script>
 
-    <!-- サイドバー幅仕様（初期490px / 最小315px / 最大630px・リロード時リセット）＆ 定期アップデートアナウンス制御 -->
+    <!-- Web版 定期アップデートアナウンス監視スクリプト -->
     <script>
-        (function() {
-            const DEFAULT_SIDEBAR_W = 490;
-            const MIN_SIDEBAR_W = 315;
-            const MAX_SIDEBAR_W = 630;
-            const APP_CURRENT_VERSION = '1.0.0';
+        (function () {
+            let latestUpdateData = null;
+            let announceTimerId = null;
 
-            const wrapper = document.getElementById('sidebar-wrapper');
-            const resizer = document.getElementById('sidebar-resizer');
-
-            localStorage.removeItem('bracket_printer_sidebar_width');
-            if (wrapper) {
-                wrapper.style.width = DEFAULT_SIDEBAR_W + 'px';
-                wrapper.style.minWidth = MIN_SIDEBAR_W + 'px';
-                wrapper.style.maxWidth = MAX_SIDEBAR_W + 'px';
-            }
-
-            if (resizer && wrapper) {
-                let activeResize = false;
-                let startX = 0;
-                let startW = DEFAULT_SIDEBAR_W;
-
-                resizer.addEventListener('mousedown', function(e) {
-                    if (e.button !== 0) return;
-                    activeResize = true;
-                    startX = e.clientX;
-                    startW = wrapper.getBoundingClientRect().width || DEFAULT_SIDEBAR_W;
-                    resizer.classList.add('is-resizing');
-                    document.body.classList.add('resizing-sidebar');
-                    e.preventDefault();
-                    e.stopPropagation();
-                }, true);
-
-                window.addEventListener('mousemove', function(e) {
-                    if (!activeResize) return;
-                    const dx = e.clientX - startX;
-                    const clampedW = Math.max(MIN_SIDEBAR_W, Math.min(MAX_SIDEBAR_W, Math.round(startW + dx)));
-                    wrapper.style.width = clampedW + 'px';
-                    if (typeof fitToViewport === 'function') fitToViewport();
-                    e.stopImmediatePropagation();
-                }, true);
-
-                window.addEventListener('mouseup', function() {
-                    if (!activeResize) return;
-                    activeResize = false;
-                    resizer.classList.remove('is-resizing');
-                    document.body.classList.remove('resizing-sidebar');
-                    requestAnimationFrame(function() {
-                        if (typeof fitToViewport === 'function') fitToViewport();
-                    });
-                }, true);
-            }
-
-            // === 定期アップデートアナウンス ＆ バージョンチェック機能 ===
             const toastEl = document.getElementById('update-announce-toast');
-            const toastTitleEl = document.getElementById('update-toast-title');
-            const toastBodyEl = document.getElementById('update-toast-body');
-            const toastCloseBtn = document.getElementById('update-toast-close-btn');
-            const toastDetailBtn = document.getElementById('update-toast-detail-btn');
-            const toastDownloadLink = document.getElementById('update-toast-download-link');
+            const toastVerEl = document.getElementById('toast-update-version');
+            const toastTitleEl = document.getElementById('toast-update-title');
+            const toastMsgEl = document.getElementById('toast-update-msg');
+            const toastCloseBtn = document.getElementById('toast-update-close-btn');
+            const toastDetailBtn = document.getElementById('toast-update-detail-btn');
 
             const modalEl = document.getElementById('update-announce-modal');
-            const modalTitleEl = document.getElementById('update-modal-title');
-            const modalVerBadge = document.getElementById('update-modal-version-badge');
-            const modalDateEl = document.getElementById('update-modal-date');
-            const modalMsgEl = document.getElementById('update-modal-message');
-            const modalHighlightsBox = document.getElementById('update-modal-highlights-box');
-            const modalHighlightsList = document.getElementById('update-modal-highlights');
-            const modalCloseBtn = document.getElementById('update-modal-close-btn');
-            const modalOkBtn = document.getElementById('update-modal-ok-btn');
-            const modalDownloadBtn = document.getElementById('update-modal-download-btn');
-            const openUpdateInfoBtn = document.getElementById('open-update-info-btn');
+            const modalTitleEl = document.getElementById('modal-update-title');
+            const modalVerEl = document.getElementById('modal-update-version');
+            const modalDateEl = document.getElementById('modal-update-date');
+            const modalMsgEl = document.getElementById('modal-update-message');
+            const modalHighlightsBox = document.getElementById('modal-update-highlights-box');
+            const modalHighlightsEl = document.getElementById('modal-update-highlights');
+            const modalCloseBtn = document.getElementById('modal-update-close-btn');
+            const modalOkBtn = document.getElementById('modal-update-ok-btn');
+            const headerOpenBtn = document.getElementById('open-update-announce-btn');
 
-            let latestVersionInfo = null;
-            let periodicTimerId = null;
-
-            function compareSemver(v1, v2) {
-                const p1 = String(v1 || '0.0.0').replace(/^v/i, '').split('.').map(Number);
-                const p2 = String(v2 || '0.0.0').replace(/^v/i, '').split('.').map(Number);
-                for (let i = 0; i < 3; i++) {
-                    const a = p1[i] || 0;
-                    const b = p2[i] || 0;
-                    if (a > b) return 1;
-                    if (a < b) return -1;
-                }
-                return 0;
-            }
-
-            function populateUpdateUI(info) {
+            function populateModal(info) {
                 if (!info) return;
-                const verStr = info.latestVersion || APP_CURRENT_VERSION;
-                const hasNewerVersion = compareSemver(verStr, APP_CURRENT_VERSION) > 0;
-                const dlUrl = info.downloadUrl || 'https://github.com/Tesnoo/BracketPrinter/releases';
-
-                if (toastTitleEl) {
-                    toastTitleEl.textContent = info.title || (hasNewerVersion ? `新バージョン (v${verStr}) が利用可能です` : 'アップデートのお知らせ');
-                }
-                if (toastBodyEl) {
-                    toastBodyEl.textContent = info.shortMessage || info.message || '';
-                }
-                if (toastDownloadLink) {
-                    toastDownloadLink.href = dlUrl;
-                    toastDownloadLink.classList.toggle('hidden', !hasNewerVersion && !info.showDownloadButton);
-                }
-
-                if (modalTitleEl) {
-                    modalTitleEl.textContent = `📢 ${info.title || 'Bracket Printer アップデート情報'}`;
-                }
-                if (modalVerBadge) {
-                    modalVerBadge.textContent = `ver ${verStr}`;
-                }
-                if (modalDateEl) {
-                    modalDateEl.textContent = info.releasedAt || '';
-                }
-                if (modalMsgEl) {
-                    modalMsgEl.textContent = info.message || '';
-                }
-                if (modalHighlightsBox && modalHighlightsList) {
-                    modalHighlightsList.innerHTML = '';
-                    if (Array.isArray(info.highlights) && info.highlights.length > 0) {
-                        info.highlights.forEach(function(item) {
-                            const li = document.createElement('li');
-                            li.textContent = item;
-                            modalHighlightsList.appendChild(li);
-                        });
-                        modalHighlightsBox.classList.remove('hidden');
-                    } else {
-                        modalHighlightsBox.classList.add('hidden');
-                    }
-                }
-                if (modalDownloadBtn) {
-                    modalDownloadBtn.href = dlUrl;
-                    modalDownloadBtn.classList.toggle('hidden', !hasNewerVersion && !info.showDownloadButton);
+                modalTitleEl.textContent = '📢 ' + (info.title || 'アップデートのお知らせ');
+                modalVerEl.textContent = 'ver ' + (info.latestVersion || '1.0.0');
+                modalDateEl.textContent = info.releasedAt ? ('公開日: ' + info.releasedAt) : '';
+                modalMsgEl.textContent = info.message || '';
+                modalHighlightsEl.innerHTML = '';
+                if (Array.isArray(info.highlights) && info.highlights.length > 0) {
+                    info.highlights.forEach(item => {
+                        const li = document.createElement('li');
+                        li.textContent = item;
+                        modalHighlightsEl.appendChild(li);
+                    });
+                    modalHighlightsBox.classList.remove('hidden');
+                } else {
+                    modalHighlightsBox.classList.add('hidden');
                 }
             }
 
-            async function checkVersionAndAnnounce(forceShowModal = false) {
-                const stamp = Date.now();
-                const isFileProto = window.location.protocol === 'file:';
-                const candidates = isFileProto
-                    ? [
-                        `https://raw.githubusercontent.com/Tesnoo/BracketPrinter/main/version.json?t=${stamp}`,
-                        'version.json'
-                    ]
-                    : [
-                        `version.json?t=${stamp}`,
-                        `../version.json?t=${stamp}`,
-                        `https://raw.githubusercontent.com/Tesnoo/BracketPrinter/main/version.json?t=${stamp}`
-                    ];
+            function showToast(info) {
+                if (!info || !info.announceEnabled || !toastEl) return;
+                toastVerEl.textContent = 'ver ' + (info.latestVersion || '');
+                toastTitleEl.textContent = info.title || '最新アップデートのお知らせ';
+                toastMsgEl.textContent = info.shortMessage || info.message || '';
+                toastEl.classList.remove('hidden');
+            }
 
-                for (const url of candidates) {
+            async function fetchVersionInfo(shouldShowToast) {
+                const stamp = Date.now();
+                const urls = ['version.json?t=' + stamp, '../version.json?t=' + stamp];
+                for (const u of urls) {
                     try {
-                        const res = await fetch(url, { cache: 'no-store' });
+                        const res = await fetch(u, { cache: 'no-store' });
                         if (res.ok) {
-                            const data = await res.json();
-                            if (data && (data.latestVersion || data.title)) {
-                                latestVersionInfo = data;
-                                break;
+                            const info = await res.json();
+                            latestUpdateData = info;
+                            populateModal(info);
+                            if (shouldShowToast && info.announceEnabled) {
+                                showToast(info);
                             }
+                            const intervalMin = Math.max(5, Number(info.repeatIntervalMinutes) || 30);
+                            if (!announceTimerId) {
+                                announceTimerId = setInterval(() => fetchVersionInfo(true), intervalMin * 60 * 1000);
+                            }
+                            return info;
                         }
                     } catch (_) {}
                 }
-
-                if (!latestVersionInfo) return;
-                populateUpdateUI(latestVersionInfo);
-
-                if (forceShowModal && modalEl) {
-                    modalEl.classList.remove('hidden');
-                    return;
-                }
-
-                const hasNewer = compareSemver(latestVersionInfo.latestVersion, APP_CURRENT_VERSION) > 0;
-                const shouldAnnounce = Boolean(latestVersionInfo.announceEnabled || hasNewer);
-                if (shouldAnnounce && toastEl) {
-                    toastEl.classList.remove('hidden');
-                }
-
-                const intervalMin = Number(latestVersionInfo.repeatIntervalMinutes) || 30;
-                if (periodicTimerId) clearInterval(periodicTimerId);
-                periodicTimerId = setInterval(function() {
-                    checkVersionAndAnnounce(false);
-                }, Math.max(5, intervalMin) * 60 * 1000);
+                return null;
             }
 
-            if (toastCloseBtn && toastEl) {
-                toastCloseBtn.addEventListener('click', function() {
+            if (toastCloseBtn) toastCloseBtn.addEventListener('click', () => toastEl.classList.add('hidden'));
+            if (toastDetailBtn) {
+                toastDetailBtn.addEventListener('click', () => {
                     toastEl.classList.add('hidden');
-                });
-            }
-            if (toastDetailBtn && modalEl) {
-                toastDetailBtn.addEventListener('click', function() {
-                    if (toastEl) toastEl.classList.add('hidden');
+                    if (latestUpdateData) populateModal(latestUpdateData);
                     modalEl.classList.remove('hidden');
                 });
             }
-            if (openUpdateInfoBtn) {
-                openUpdateInfoBtn.addEventListener('click', function() {
-                    checkVersionAndAnnounce(true);
+            if (headerOpenBtn) {
+                headerOpenBtn.addEventListener('click', async () => {
+                    if (!latestUpdateData) await fetchVersionInfo(false);
+                    if (latestUpdateData) {
+                        populateModal(latestUpdateData);
+                        modalEl.classList.remove('hidden');
+                    }
                 });
             }
-            [modalCloseBtn, modalOkBtn].forEach(function(btn) {
-                if (btn && modalEl) {
-                    btn.addEventListener('click', function() {
-                        modalEl.classList.add('hidden');
-                    });
-                }
-            });
+            if (modalCloseBtn) modalCloseBtn.addEventListener('click', () => modalEl.classList.add('hidden'));
+            if (modalOkBtn) modalOkBtn.addEventListener('click', () => modalEl.classList.add('hidden'));
             if (modalEl) {
-                modalEl.addEventListener('click', function(e) {
+                modalEl.addEventListener('click', (e) => {
                     if (e.target === modalEl) modalEl.classList.add('hidden');
                 });
             }
 
-            window.addEventListener('DOMContentLoaded', function() {
-                setTimeout(function() {
-                    checkVersionAndAnnounce(false);
-                }, 1200);
+            window.addEventListener('DOMContentLoaded', () => {
+                setTimeout(() => fetchVersionInfo(true), 2500);
             });
         })();
     </script>
