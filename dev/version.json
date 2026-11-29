@@ -10,13 +10,13 @@
 "message": "いつも Bracket Printer をご利用いただきありがとうございます。\n最新アップデートにて以下の機能が追加・改善されました。",
 "message_en": "Thank you for using Bracket Printer!\nHere is what's new in the latest update:",
 "highlights": [
-"英語版ページ（/en/）を公開し、ヘッダーに JP / EN / ES / FR 言語切替スイッチを追加",
+"英語版ページ（/en/）を公開し、ヘッダーに JP / EN 言語切替スイッチを追加",
 "PDF出力ファイル名に用紙サイズと印刷の向きを自動付与（例：bp_kurobra59sp_a4_landscape(横).pdf）",
 "1プールあたり 6名〜48名・フェーズ通過人数 最大 W8 / L16 に完全対応",
 "設定画面の開閉ボタン（≪ / ≫）・横幅ドラッグ調整・.bp プリセット作成＆直前セッション復元機能を追加"
 ],
 "highlights_en": [
-"Launched the English Edition (/en/) with a JP / EN / ES / FR language switcher",
+"Launched the English Edition (/en/) with a JP / EN language switcher",
 "Added paper size and orientation to PDF filenames (e.g. bp_vic-seekers1_a3_portrait.pdf)",
 "Full support for 6–48 players per pool and up to W8 / L16 phase advancement",
 "Added collapsible/resizable settings sidebar, custom .bp presets, and one-click session restore"
