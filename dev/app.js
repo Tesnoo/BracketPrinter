@@ -813,7 +813,6 @@ async function applySelectedPreset(presetName) {
     }
 
     if (!presetName) {
-        // プリセット解除時は保存トークンを戻す
         try {
             const saved = localStorage.getItem('bracket_printer_startgg_token') || '';
             if (startggTokenInput) startggTokenInput.value = saved;
@@ -842,13 +841,11 @@ async function applySelectedPreset(presetName) {
         await ensureTestPresetPoolsLoaded(testPresetFormatSelect ? testPresetFormatSelect.value : 'double');
     }
 
-    // ロゴ読み込み
     if (profile.logoFile || profile.logoRawUrl) {
         const candidates = resolveAssetCandidates(profile.logoFile, profile.logoRawUrl);
         loadLogoFromUrlCandidates(candidates, `${presetName}_logo.png`);
     }
 
-    // プリセット注意事項テキストの追加
     if (Array.isArray(profile.notes) && profile.notes.length > 0) {
         profile.notes.forEach(note => {
             createCustomTextBox({
@@ -1033,7 +1030,6 @@ function normalizePoolDisplayName(rawPoolName) {
     let s = String(rawPoolName || '').trim();
     if (!s) return 'Pool 1';
     if (!/^pool\b/i.test(s)) {
-        // Wave制の末尾00（例: A100 -> A1, B200 -> B2, 100 -> 1）
         if (/^[A-Za-z]+\d+00$/.test(s) || /^[1-9]\d*00$/.test(s)) {
             s = s.replace(/00$/, '');
         }
@@ -1138,7 +1134,6 @@ function parseSeedingCsvText(csvText) {
 }
 
 function applyParsedPoolsToUi(poolsObj, phasesMapObj = null, source = 'csv', preferredPoolName = '') {
-    // 0人の空プールは除外し、有効なプールを検証（6〜48人）
     const rawNames = Object.keys(poolsObj || {});
     const nonEmptyNames = rawNames.filter(k => (poolsObj[k]?.count || 0) > 0);
     const invalidPools = nonEmptyNames.filter(k => {
@@ -1403,6 +1398,97 @@ async function fetchPhaseDetailsFromStartgg(token, phaseObj, targetGroupId = nul
                 const sb = Number(b.seedNum || 9999);
                 return sa - sb;
             });
+
+            const playersByPoolSeed = {};
+            const rosterList = [];
+            seedNodes.forEach((sNode, sIdx) => {
+                const normalizedSeed = sIdx + 1;
+                const participant = sNode.entrant?.participants?.[0] || null;
+                const rawEntrantName = String(sNode.entrant?.name || '').trim();
+                const shortTag = String(participant?.gamerTag || '').trim()
+                    || rawEntrantName.replace(/^[^|｜]+[|｜]\s*/, '').trim()
+                    || rawEntrantName;
+                const fullTag = participant?.prefix
+                    ? `${participant.prefix} | ${shortTag}`
+                    : (rawEntrantName || shortTag);
+
+                playersByPoolSeed[normalizedSeed] = shortTag;
+                rosterList.push({
+                    seed: normalizedSeed,
+                    fullGamerTag: fullTag,
+                    shortGamerTag: shortTag
+                });
+            });
+
+            const apiDqByMatchLabel = {};
+            const apiStreamByRoundIndex = {};
+
+            (gData.sets?.nodes || []).forEach(st => {
+                if (!st) return;
+                const idUpper = String(st.identifier || '').trim().toUpperCase();
+                if (!idUpper) return;
+
+                // 配信台検出 (set.stream または tournament.streamQueue)
+                const streamName = st.stream?.streamName || queueStreamBySetId[String(st.id)] || '';
+                if (streamName) {
+                    apiStreamByRoundIndex[`id_${idUpper}`] = {
+                        enabled: true,
+                        channel: streamName
+                    };
+                }
+
+                // 事前DQ検出 (score.value === -1 または displayScore === 'DQ')
+                const slots = Array.isArray(st.slots) ? st.slots : [];
+                let dqP1 = false;
+                let dqP2 = false;
+                if (slots[0]) {
+                    const sc0 = slots[0].standing?.stats?.score?.value;
+                    if (sc0 === -1) dqP1 = true;
+                }
+                if (slots[1]) {
+                    const sc1 = slots[1].standing?.stats?.score?.value;
+                    if (sc1 === -1) dqP2 = true;
+                }
+                if (!dqP1 && !dqP2 && String(st.displayScore || '').trim().toUpperCase() === 'DQ' && st.winnerId) {
+                    const e0 = slots[0]?.entrant?.id;
+                    const e1 = slots[1]?.entrant?.id;
+                    if (e0 && String(e0) === String(st.winnerId)) dqP2 = true;
+                    else if (e1 && String(e1) === String(st.winnerId)) dqP1 = true;
+                }
+                if (dqP1 || dqP2) {
+                    apiDqByMatchLabel[idUpper] = { dqP1, dqP2 };
+                }
+            });
+
+            fetchedPools[poolName] = {
+                count: rosterList.length,
+                phaseName: phaseObj.name || '',
+                bracketType: gData.bracketType || phaseObj.bracketType || 'DOUBLE_ELIMINATION',
+                progressionsOut: gData.progressionsOut || [],
+                playersByPoolSeed,
+                rosterList,
+                apiDqByMatchLabel,
+                apiStreamByRoundIndex
+            };
+        });
+    }
+
+    return { fetchedPools, preferredPoolName };
+}
+
+function autoConfigureFromStartggPhase(phaseObj, fetchedPools) {
+    const validPoolList = Object.values(fetchedPools).filter(p => p.count >= 6 && p.count <= 48);
+    if (validPoolList.length === 0) return '';
+
+    const samplePool = validPoolList[0];
+    const bType = String(samplePool.bracketType || phaseObj.bracketType || 'DOUBLE_ELIMINATION').toUpperCase();
+    const isSingle = bType.includes('SINGLE');
+
+    if (elimFormatSelect && !(presetSelect && presetSelect.value === 'テスト用')) {
+        elimFormatSelect.value = isSingle ? 'single' : 'double';
+        updateElimFormatUiVisibility();
+    }
+
     // progressionsOut から通過人数を検出し、次フェーズ名を event.phases (phaseOrder) から自動検出
     const progs = Array.isArray(samplePool.progressionsOut) ? samplePool.progressionsOut : [];
     const totalAdvance = progs.length;
@@ -1418,7 +1504,6 @@ async function fetchPhaseDetailsFromStartgg(token, phaseObj, targetGroupId = nul
         detectedW = allowedW.reduce((prev, curr) => Math.abs(curr - totalAdvance) < Math.abs(prev - totalAdvance) ? curr : prev, 1);
         detectedL = 0;
     } else {
-        // placeholderName に "Winners" / "Losers" が含まれていれば直接カウントして精度を高める
         const wFromName = progs.filter(p => /\bwinners\b/i.test(String(p?.placeholderName || ''))).length;
         const lFromName = progs.filter(p => /\blosers\b/i.test(String(p?.placeholderName || ''))).length;
         if (wFromName > 0 && (wFromName + lFromName === totalAdvance)) {
@@ -1427,7 +1512,6 @@ async function fetchPhaseDetailsFromStartgg(token, phaseObj, targetGroupId = nul
             detectedW = allowedW.reduce((prev, curr) => Math.abs(curr - wFromName) < Math.abs(prev - wFromName) ? curr : prev, 1);
             detectedL = allowedL.reduce((prev, curr) => Math.abs(curr - lFromName) < Math.abs(prev - lFromName) ? curr : prev, 1);
         } else {
-            // ダブルエリミ標準的な通過組み合わせ (W1L1=2, W1L2=3, W2L2=4, W2L4=6, W4L4=8, W4L8=12, W8L8=16, W8L16=24)
             const pairMap = {
                 2: [1, 1],
                 3: [1, 2],
@@ -1486,114 +1570,6 @@ async function fetchPhaseDetailsFromStartgg(token, phaseObj, targetGroupId = nul
         ? 'Final'
         : (isSingle ? `W${detectedW}` : `W${detectedW} / L${detectedL}`);
     return `${fmtLabel} / ${advLabel}${detectedDestPhaseName ? ` → ${detectedDestPhaseName}` : ''}`;
-}
-
-                // 事前DQ検出 (score.value === -1 または displayScore === 'DQ')
-                const slots = Array.isArray(st.slots) ? st.slots : [];
-                let dqP1 = false;
-                let dqP2 = false;
-                if (slots[0]) {
-                    const sc0 = slots[0].standing?.stats?.score?.value;
-                    if (sc0 === -1) dqP1 = true;
-                }
-                if (slots[1]) {
-                    const sc1 = slots[1].standing?.stats?.score?.value;
-                    if (sc1 === -1) dqP2 = true;
-                }
-                if (!dqP1 && !dqP2 && String(st.displayScore || '').trim().toUpperCase() === 'DQ' && st.winnerId) {
-                    const e0 = slots[0]?.entrant?.id;
-                    const e1 = slots[1]?.entrant?.id;
-                    if (e0 && String(e0) === String(st.winnerId)) dqP2 = true;
-                    else if (e1 && String(e1) === String(st.winnerId)) dqP1 = true;
-                }
-                if (dqP1 || dqP2) {
-                    apiDqByMatchLabel[idUpper] = { dqP1, dqP2 };
-                }
-            });
-
-            fetchedPools[poolName] = {
-                count: rosterList.length,
-                phaseName: phaseObj.name || '',
-                bracketType: gData.bracketType || phaseObj.bracketType || 'DOUBLE_ELIMINATION',
-                progressionsOut: gData.progressionsOut || [],
-                playersByPoolSeed,
-                rosterList,
-                apiDqByMatchLabel,
-                apiStreamByRoundIndex
-            };
-        });
-    }
-
-    return { fetchedPools, preferredPoolName };
-}
-
-function autoConfigureFromStartggPhase(phaseObj, fetchedPools) {
-    const validPoolList = Object.values(fetchedPools).filter(p => p.count >= 6 && p.count <= 48);
-    if (validPoolList.length === 0) return '';
-
-    const samplePool = validPoolList[0];
-    const bType = String(samplePool.bracketType || phaseObj.bracketType || 'DOUBLE_ELIMINATION').toUpperCase();
-    const isSingle = bType.includes('SINGLE');
-
-    if (elimFormatSelect && !(presetSelect && presetSelect.value === 'テスト用')) {
-        elimFormatSelect.value = isSingle ? 'single' : 'double';
-        updateElimFormatUiVisibility();
-    }
-
-    // progressionsOut から通過人数と通過先フェーズ名を自動検出
-    const progs = Array.isArray(samplePool.progressionsOut) ? samplePool.progressionsOut : [];
-    const destNames = progs.map(p => p?.destinationPhase?.name).filter(Boolean);
-    const totalAdvance = progs.length;
-
-    let detectedW = 0;
-    let detectedL = 0;
-
-    if (totalAdvance === 0) {
-        detectedW = 0;
-        detectedL = 0;
-    } else if (isSingle) {
-        const allowedW = [1, 2, 4, 8];
-        detectedW = allowedW.reduce((prev, curr) => Math.abs(curr - totalAdvance) < Math.abs(prev - totalAdvance) ? curr : prev, 1);
-        detectedL = 0;
-    } else {
-        // ダブルエリミ標準的な通過組み合わせ (W1L1=2, W1L2=3, W2L2=4, W2L4=6, W4L4=8, W4L8=12, W8L8=16, W8L16=24)
-        const pairMap = {
-            2: [1, 1],
-            3: [1, 2],
-            4: [2, 2],
-            6: [2, 4],
-            8: [4, 4],
-            12: [4, 8],
-            16: [8, 8],
-            24: [8, 16]
-        };
-        if (pairMap[totalAdvance]) {
-            [detectedW, detectedL] = pairMap[totalAdvance];
-        } else {
-            detectedW = Math.min(8, Math.pow(2, Math.floor(Math.log2(Math.max(1, totalAdvance / 2)))));
-            detectedL = Math.min(16, Math.max(1, totalAdvance - detectedW));
-        }
-    }
-
-    if (winnersAdvanceCount) winnersAdvanceCount.value = String(detectedW);
-    if (losersAdvanceCount && !isSingle) losersAdvanceCount.value = String(detectedL);
-    if (targetPhaseInput) {
-        if (destNames.length > 0) {
-            targetPhaseInput.value = destNames[0];
-        } else if (detectedW === 0 && detectedL === 0) {
-            targetPhaseInput.value = '';
-        }
-    }
-
-    updateTargetPhaseAvailability();
-    refreshRoundChangeSelectors();
-    updateGenerateButtonState();
-
-    const fmtLabel = isSingle ? 'Single' : 'Double';
-    const advLabel = (detectedW === 0 && detectedL === 0)
-        ? 'Final'
-        : (isSingle ? `W${detectedW}` : `W${detectedW} / L${detectedL}`);
-    return `${fmtLabel} / ${advLabel}${destNames[0] ? ` → ${destNames[0]}` : ''}`;
 }
 
 async function handleStartggFetch() {
@@ -1682,7 +1658,6 @@ async function handleStartggFetch() {
             throw new Error(t('イベント内にフェーズが見つかりませんでした。', 'No phases found in this event.'));
         }
 
-        // フェーズ選択UI構築
         let targetPhase = startggPhasesList[0];
         if (parsedUrl.phaseId) {
             const matched = startggPhasesList.find(p => String(p.id) === String(parsedUrl.phaseId));
@@ -1788,7 +1763,6 @@ function updateAdvanceOptionsAvailability() {
         Array.from(winnersAdvanceCount.options).forEach(opt => {
             if (!opt.value) return;
             const v = Number(opt.value);
-            // 勝者側通過人数はプールの最小人数の半分以下（例: 8人なら4以下、16人なら8以下）
             const disabled = v > 0 && v * 2 > refMin;
             opt.disabled = disabled;
         });
@@ -1840,7 +1814,6 @@ function handleAdvanceCountChanged(changedSide) {
 
     updateTargetPhaseAvailability();
 
-    // テスト用プリセットで通過人数を1人以上へ変えた際は自動で通過先フェーズ名を補完
     const wNum = Number(winnersAdvanceCount?.value || 0);
     const lNum = isSingle ? 0 : Number(losersAdvanceCount?.value || 0);
     if (isTest && (wNum > 0 || lNum > 0) && targetPhaseInput && !targetPhaseInput.value.trim()) {
@@ -2592,12 +2565,10 @@ function createCustomTextBox(opts = {}) {
     controls.append(leftTools, delBtn);
     box.append(controls, content);
 
-    // クリックで最前面へ
     box.addEventListener('mousedown', () => {
         box.style.zIndex = String(++topTextBoxZIndex);
     });
 
-    // ドラッグ移動
     let isDragging = false;
     let dragStartX = 0;
     let dragStartY = 0;
@@ -2969,17 +2940,17 @@ function buildExportPdfFilename(isAllPools, singlePoolName = '') {
 async function captureSheetElementAsJpeg(sheetEl, quality = 0.90) {
     sheetEl.classList.add('exporting');
     try {
-        if (window.htmlToImage && typeof window.htmlToImage.toJpeg === 'function') {
-            return await window.htmlToImage.toJpeg(sheetEl, {
-                quality,
-                backgroundColor: '#ffffff',
-                pixelRatio: 1.5,
-                cacheBust: true
-            });
-        }
-    } catch (_) {}
+        try {
+            if (window.htmlToImage && typeof window.htmlToImage.toJpeg === 'function') {
+                return await window.htmlToImage.toJpeg(sheetEl, {
+                    quality,
+                    backgroundColor: '#ffffff',
+                    pixelRatio: 1.5,
+                    cacheBust: true
+                });
+            }
+        } catch (_) {}
 
-    try {
         const canvas = await window.html2canvas(sheetEl, {
             backgroundColor: '#ffffff',
             scale: 1.5,
@@ -3308,7 +3279,6 @@ if (exportAllPdfBtn) {
         });
     }
 
-    // 開発環境で公開サイトがメンテナンスONの場合は通知バナーを表示
     const p = window.location.pathname.toLowerCase();
     const h = window.location.hostname.toLowerCase();
     const isDev = p.includes('/dev/') || p.endsWith('/dev') || h === 'localhost' || h === '127.0.0.1';
