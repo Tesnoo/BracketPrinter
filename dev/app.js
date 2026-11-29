@@ -1,3 +1,10 @@
+// === 言語判定＆多言語ヘルパー（JP / EN 共通運用） ===
+const BP_LANG = (document.documentElement.lang || 'ja').toLowerCase().startsWith('en') ? 'en' : 'ja';
+const IS_EN = BP_LANG === 'en';
+function t(jaStr, enStr) {
+    return IS_EN ? enStr : jaStr;
+}
+
 // === グローバル状態管理 ===
 let poolsData = {};
 let maxPoolPlayerCount = 24;
@@ -37,20 +44,20 @@ let recommendedPrintConfig = {
     size: 'A3',
     orientation: 'landscape',
     margin: 'standard',
-    reason: '13〜24人 トーナメントの推奨設定'
+    reason: t('13〜24人 トーナメントの推奨設定', 'Recommended for 13–24 players')
 };
 
 // === インラインメッセージ表示ヘルパー ===
 function showInlineError(el, msg) {
     if (!el) return;
-    el.textContent = `❌エラー\n${msg}`;
+    el.textContent = `${t('❌エラー', '❌ Error')}\n${msg}`;
     el.className = 'text-[11px] text-red-600 font-bold mt-1 block whitespace-pre-line leading-relaxed';
     el.classList.remove('hidden');
 }
 
 function showInlineSuccess(el, msg) {
     if (!el) return;
-    el.textContent = `✅成功\n${msg}`;
+    el.textContent = `${t('✅成功', '✅ Success')}\n${msg}`;
     el.className = 'text-[11px] text-green-600 font-bold mt-1 block whitespace-pre-line leading-relaxed';
     el.classList.remove('hidden');
 }
@@ -340,7 +347,9 @@ if (sidebarToggleBtn && sidebarWrapper) {
     sidebarToggleBtn.addEventListener('click', () => {
         const isCollapsed = sidebarWrapper.classList.toggle('is-collapsed');
         sidebarToggleBtn.textContent = isCollapsed ? '≫' : '≪';
-        sidebarToggleBtn.title = isCollapsed ? '設定画面を開く' : '設定画面を閉じる';
+        sidebarToggleBtn.title = isCollapsed
+            ? t('設定画面を開く', 'Expand Settings')
+            : t('設定画面を閉じる', 'Collapse Settings');
         requestAnimationFrame(() => {
             if (typeof fitToViewport === 'function') fitToViewport();
         });
@@ -432,7 +441,9 @@ function setTestPresetLockState(isTestPreset) {
     const locked = Boolean(isTestPreset);
 
     if (tournamentNameLabel) {
-        tournamentNameLabel.textContent = locked ? '大会名（固定）' : '大会名（任意）';
+        tournamentNameLabel.textContent = locked
+            ? t('大会名（固定）', 'Tournament Name (Fixed)')
+            : t('大会名（任意）', 'Tournament Name (Optional)');
     }
 
     if (startggTokenInput) {
@@ -608,6 +619,7 @@ function loadPresetLogo(presetConfig, presetKey) {
     if (presetConfig.logoFile) {
         candidates.push(presetConfig.logoFile);
         candidates.push(`../${presetConfig.logoFile}`);
+        candidates.push(`../../${presetConfig.logoFile}`);
     }
     if (presetConfig.logoRawUrl) {
         candidates.push(presetConfig.logoRawUrl);
@@ -640,19 +652,20 @@ async function ensureTestPresetPoolsLoaded() {
         : (testProfile.csvFallbackDouble || 'dev/double_elimination.csv');
 
     const candidateUrls = (fmt === 'single')
-        ? [primaryCsv, `../${primaryCsv}`, 'dev/6-48-single-elimination.csv', '../dev/6-48-single-elimination.csv']
-        : [primaryCsv, `../${primaryCsv}`, 'dev/6-48-double-elimination.csv', '../dev/6-48-double-elimination.csv'];
+        ? [primaryCsv, `../${primaryCsv}`, `../../${primaryCsv}`, 'dev/6-48-single-elimination.csv', '../dev/6-48-single-elimination.csv']
+        : [primaryCsv, `../${primaryCsv}`, `../../${primaryCsv}`, 'dev/6-48-double-elimination.csv', '../dev/6-48-double-elimination.csv'];
 
     let loadedCsvText = null;
     for (const url of candidateUrls) {
         try {
             const res = await fetch(url, { cache: 'no-store' });
             if (res.ok) {
-                const text = await res.text();
-                if (text && text.includes(',')) {
-                    loadedCsvText = text;
-                    break;
-                }
+    lastAutoConfigSummary = t(
+        '✨ テスト用プリセット: Pool 6〜48 (43プール) 準備完了',
+        '✨ Test Preset: Pool 6–48 (43 pools) ready'
+    );
+    applyPoolsDataToUI(t('テスト用データ', 'Test Data'), apiStatus);
+}
             }
         } catch (_) {
             // 次の候補を試行
@@ -838,7 +851,11 @@ async function loadAndApplyPresetProfile(presetKey, applyBoAndNotes = true) {
 
     let activeProfile = fallbackProfile;
     if (fallbackProfile.profileFileUrl) {
-        const urlsToTry = [fallbackProfile.profileFileUrl, `../${fallbackProfile.profileFileUrl}`];
+        const urlsToTry = [
+            fallbackProfile.profileFileUrl,
+            `../${fallbackProfile.profileFileUrl}`,
+            `../../${fallbackProfile.profileFileUrl}`
+        ];
         for (const u of urlsToTry) {
             try {
                 const res = await fetch(u, { cache: 'no-store' });
@@ -1101,10 +1118,10 @@ function updateAdvanceCountConstraints() {
     Array.from(winnersAdvanceCount.options).forEach(opt => {
         if (opt.value === '4') {
             opt.disabled = (n <= 8);
-            opt.textContent = (n <= 8) ? '4人（9人以上〜）' : '4人';
+            opt.textContent = (n <= 8) ? t('4人（9人以上〜）', '4 players (9+ players)') : t('4人', '4 players');
         } else if (opt.value === '8') {
             opt.disabled = (n <= 16);
-            opt.textContent = (n <= 16) ? '8人（17人以上〜）' : '8人';
+            opt.textContent = (n <= 16) ? t('8人（17人以上〜）', '8 players (17+ players)') : t('8人', '8 players');
         }
     });
     if (n <= 16 && winnersAdvanceCount.value === '8') {
@@ -1116,10 +1133,10 @@ function updateAdvanceCountConstraints() {
     Array.from(losersAdvanceCount.options).forEach(opt => {
         if (opt.value === '8') {
             opt.disabled = (n <= 16);
-            opt.textContent = (n <= 16) ? '8人（17人以上〜）' : '8人';
+            opt.textContent = (n <= 16) ? t('8人（17人以上〜）', '8 players (17+ players)') : t('8人', '8 players');
         } else if (opt.value === '16') {
             opt.disabled = (n <= 24);
-            opt.textContent = (n <= 24) ? '16人（25人以上〜）' : '16人';
+            opt.textContent = (n <= 24) ? t('16人（25人以上〜）', '16 players (25+ players)') : t('16人', '16 players');
         }
     });
     if (n <= 24 && losersAdvanceCount.value === '16') {
@@ -1140,12 +1157,12 @@ function updateRoundChangeDropdowns() {
     currentActiveLosersRounds = losersRounds;
 
     const prevW = winnersRoundSelect.value;
-    winnersRoundSelect.innerHTML = '<option value="none">勝者側は変更しない</option>';
+    winnersRoundSelect.innerHTML = `<option value="none">${t('勝者側は変更しない', 'Do not change Winners')}</option>`;
     winnersRounds.forEach((rName, idx) => {
         const opt = document.createElement('option');
         opt.value = rName;
         const isLast = (idx === winnersRounds.length - 1);
-        opt.textContent = isLast ? `${rName} のみ` : `${rName} 以降`;
+        opt.textContent = isLast ? t(`${rName} のみ`, `${rName} only`) : t(`${rName} 以降`, `${rName} onwards`);
         winnersRoundSelect.appendChild(opt);
     });
     if (winnersRounds.includes(prevW)) {
@@ -1155,12 +1172,12 @@ function updateRoundChangeDropdowns() {
     }
 
     const prevL = losersRoundSelect.value;
-    losersRoundSelect.innerHTML = '<option value="none">敗者側は変更しない</option>';
+    losersRoundSelect.innerHTML = `<option value="none">${t('敗者側は変更しない', 'Do not change Losers')}</option>`;
     losersRounds.forEach((rName, idx) => {
         const opt = document.createElement('option');
         opt.value = rName;
         const isLast = (idx === losersRounds.length - 1);
-        opt.textContent = isLast ? `${rName} のみ` : `${rName} 以降`;
+        opt.textContent = isLast ? t(`${rName} のみ`, `${rName} only`) : t(`${rName} 以降`, `${rName} onwards`);
         losersRoundSelect.appendChild(opt);
     });
     if (losersRounds.includes(prevL)) {
@@ -1190,15 +1207,15 @@ document.querySelectorAll('.accordion-toggle').forEach(button => {
 // === 推奨印刷設定の自動計算＆適用（6〜12人:A4横 / 13〜24人:A3横 / 25〜48人:A3縦） ===
 function getRecommendedPrintSettings(refPlayers, elimFormat) {
     const isSingle = elimFormat === 'single';
-    const formatLabel = isSingle ? 'シングルエリミ' : 'ダブルエリミ';
+    const formatLabel = isSingle ? t('シングルエリミ', 'Single Elim') : t('ダブルエリミ', 'Double Elim');
     const n = refPlayers || 24;
 
     if (n <= 12) {
-        return { size: 'A4', orientation: 'landscape', margin: 'standard', reason: `6〜12人 (${n}人) ${formatLabel}の推奨設定` };
+        return { size: 'A4', orientation: 'landscape', margin: 'standard', reason: t(`6〜12人 (${n}人) ${formatLabel}の推奨設定`, `Recommended for 6–12 players (${n}p ${formatLabel})`) };
     } else if (n <= 24) {
-        return { size: 'A3', orientation: 'landscape', margin: 'standard', reason: `13〜24人 (${n}人) ${formatLabel}の推奨設定` };
+        return { size: 'A3', orientation: 'landscape', margin: 'standard', reason: t(`13〜24人 (${n}人) ${formatLabel}の推奨設定`, `Recommended for 13–24 players (${n}p ${formatLabel})`) };
     } else {
-        return { size: 'A3', orientation: 'portrait', margin: 'standard', reason: `25〜48人 (${n}人) ${formatLabel}の推奨設定` };
+        return { size: 'A3', orientation: 'portrait', margin: 'standard', reason: t(`25〜48人 (${n}人) ${formatLabel}の推奨設定`, `Recommended for 25–48 players (${n}p ${formatLabel})`) };
     }
 }
 
@@ -1207,18 +1224,19 @@ function updateRecommendedPrintUI(autoApply = true) {
     const format = getEffectiveElimFormat() || 'double';
     recommendedPrintConfig = getRecommendedPrintSettings(targetCount, format);
 
+    const recMark = t('★推奨', '★Rec');
     Array.from(printSizeSelect.options).forEach(opt => {
-        opt.textContent = opt.value === recommendedPrintConfig.size ? `${opt.value} ★推奨` : opt.value;
+        opt.textContent = opt.value === recommendedPrintConfig.size ? `${opt.value} ${recMark}` : opt.value;
     });
     Array.from(printOrientationSelect.options).forEach(opt => {
-        const baseLabel = opt.value === 'landscape' ? '横 (Landscape)' : '縦 (Portrait)';
-        opt.textContent = opt.value === recommendedPrintConfig.orientation ? `${baseLabel} ★推奨` : baseLabel;
+        const baseLabel = opt.value === 'landscape' ? t('横 (Landscape)', 'Landscape') : t('縦 (Portrait)', 'Portrait');
+        opt.textContent = opt.value === recommendedPrintConfig.orientation ? `${baseLabel} ${recMark}` : baseLabel;
     });
 
-    const orientShort = recommendedPrintConfig.orientation === 'landscape' ? '横' : '縦';
-    recSizeBadge.textContent = `★推奨: ${recommendedPrintConfig.size}`;
-    recOrientationBadge.textContent = `★推奨: ${orientShort}`;
-    printRecReasonText.textContent = `💡 ${recommendedPrintConfig.reason} (${recommendedPrintConfig.size}・${orientShort})`;
+    const orientShort = recommendedPrintConfig.orientation === 'landscape' ? t('横', 'Landscape') : t('縦', 'Portrait');
+    recSizeBadge.textContent = `${recMark}: ${recommendedPrintConfig.size}`;
+    recOrientationBadge.textContent = `${recMark}: ${orientShort}`;
+    printRecReasonText.textContent = `💡 ${recommendedPrintConfig.reason} (${recommendedPrintConfig.size} / ${orientShort})`;
 
     if (autoApply) {
         printSizeSelect.value = recommendedPrintConfig.size;
@@ -1236,11 +1254,11 @@ function checkIfPrintSettingsMatchRecommendation() {
         printMarginSelect.value === recommendedPrintConfig.margin;
 
     if (isMatched) {
-        printRecStatusBadge.textContent = '★推奨設定';
+        printRecStatusBadge.textContent = t('★推奨設定', '★Recommended');
         printRecStatusBadge.className = 'bg-pink-100 text-[#DB2777] border border-pink-200 text-[10px] px-1.5 py-0.5 rounded font-bold';
         resetPrintRecBtn.classList.add('hidden');
     } else {
-        printRecStatusBadge.textContent = 'カスタム設定';
+        printRecStatusBadge.textContent = t('カスタム設定', 'Custom');
         printRecStatusBadge.className = 'bg-gray-100 text-gray-600 border border-gray-300 text-[10px] px-1.5 py-0.5 rounded font-bold';
         resetPrintRecBtn.classList.remove('hidden');
     }
@@ -1265,12 +1283,12 @@ function updateTargetPhaseInputState() {
     const isTestPreset = Boolean(presetSelect && presetSelect.value === 'テスト用');
     if (isGf) {
         targetPhaseInput.disabled = true;
-        targetPhaseInput.placeholder = '※Final完結のため入力不要';
+        targetPhaseInput.placeholder = t('※Final完結のため入力不要', 'Not needed (runs to Final)');
         targetPhaseInput.classList.add('bg-gray-100', 'text-gray-400', 'cursor-not-allowed');
         targetPhaseInput.classList.remove('bg-white');
     } else {
         targetPhaseInput.disabled = false;
-        targetPhaseInput.placeholder = '例: Day2 / TOP192';
+        targetPhaseInput.placeholder = t('例: Day2 / TOP192', 'e.g. Day2 / TOP192');
         targetPhaseInput.classList.remove('bg-gray-100', 'text-gray-400', 'cursor-not-allowed');
         targetPhaseInput.classList.add('bg-white');
         if (isTestPreset && targetPhaseInput.value.trim() === '') {
@@ -1585,11 +1603,11 @@ function renderMatchOverridesSummaryPanel() {
         });
     });
 
-    matchOverridesCountBadge.textContent = `${activeEntries.length}件`;
+    matchOverridesCountBadge.textContent = IS_EN ? `${activeEntries.length}` : `${activeEntries.length}件`;
     matchOverridesSummaryList.innerHTML = '';
 
     if (activeEntries.length === 0) {
-        const emptyMsg = createElement('p', 'text-[10px] text-gray-400', '現在設定されているDQ・配信台はありません');
+        const emptyMsg = createElement('p', 'text-[10px] text-gray-400', t('現在設定されているDQ・配信台はありません', 'No DQ or Stream matches configured'));
         matchOverridesSummaryList.appendChild(emptyMsg);
         return;
     }
@@ -1602,11 +1620,11 @@ function renderMatchOverridesSummaryPanel() {
         const badgesWrap = createElement('span', 'flex items-center gap-1 shrink-0');
 
         if (item.dqP1 || item.dqP2) {
-            const dqText = (item.dqP1 && item.dqP2) ? 'DQ(両者)' : (item.dqP1 ? 'DQ(上段)' : 'DQ(下段)');
+            const dqText = (item.dqP1 && item.dqP2) ? t('DQ(両者)', 'DQ (Both)') : (item.dqP1 ? t('DQ(上段)', 'DQ (Top)') : t('DQ(下段)', 'DQ (Bottom)'));
             badgesWrap.appendChild(createElement('span', 'bg-red-100 text-red-700 border border-red-200 px-1 py-0.2 rounded text-[9.5px] font-bold', dqText));
         }
         if (item.streamEnabled) {
-            const stText = item.streamChannel ? `📺 ${item.streamChannel}` : '📺 配信';
+            const stText = item.streamChannel ? `📺 ${item.streamChannel}` : t('📺 配信', '📺 Stream');
             badgesWrap.appendChild(createElement('span', 'bg-gray-200 text-gray-800 px-1 py-0.2 rounded text-[9.5px] font-bold max-w-[95px] truncate', stText));
         }
 
@@ -1654,7 +1672,7 @@ function applyPoolsDataToUI(sourceLabel = 'CSV', targetStatusEl = csvStatus) {
     if (poolKeys.length === 0) {
         isCsvValid = false;
         poolSelectWrapper.classList.add('hidden');
-        showInlineError(targetStatusEl, '有効なプールデータが見つかりませんでした。');
+        showInlineError(targetStatusEl, t('有効なプールデータが見つかりませんでした。', 'No valid pool data found.'));
         updateGenerateButtonState();
         return;
     }
@@ -1664,7 +1682,10 @@ function applyPoolsDataToUI(sourceLabel = 'CSV', targetStatusEl = csvStatus) {
         if (count < 6 || count > 48) {
             isCsvValid = false;
             poolSelectWrapper.classList.add('hidden');
-            showInlineError(targetStatusEl, `Pool "${pName}" の参加人数が ${count} 名です。\n1プールあたり6名〜48名のデータのみ対応しています。`);
+            showInlineError(targetStatusEl, t(
+                `Pool "${pName}" の参加人数が ${count} 名です。\n1プールあたり6名〜48名のデータのみ対応しています。`,
+                `Pool "${pName}" has ${count} players.\nOnly pools with 6 to 48 players are supported.`
+            ));
             updateGenerateButtonState();
             return;
         }
@@ -1679,7 +1700,9 @@ function applyPoolsDataToUI(sourceLabel = 'CSV', targetStatusEl = csvStatus) {
     poolKeys.forEach(poolName => {
         const option = document.createElement('option');
         option.value = poolName;
-        option.textContent = `Pool ${poolName} (${poolsData[poolName].count}名)`;
+        option.textContent = IS_EN
+            ? `Pool ${poolName} (${poolsData[poolName].count} players)`
+            : `Pool ${poolName} (${poolsData[poolName].count}名)`;
         poolSelect.appendChild(option);
     });
     if (prevPoolVal && poolsData[prevPoolVal]) {
@@ -1689,7 +1712,10 @@ function applyPoolsDataToUI(sourceLabel = 'CSV', targetStatusEl = csvStatus) {
     isCsvValid = true;
     poolSelectWrapper.classList.remove('hidden');
 
-    const statusLines = [`${sourceLabel}: ${poolKeys.length}個のプールを読み込みました。`];
+    const statusLines = [t(
+        `${sourceLabel}: ${poolKeys.length}個のプールを読み込みました。`,
+        `${sourceLabel}: Loaded ${poolKeys.length} pool(s).`
+    )];
     if (lastAutoConfigSummary) {
         statusLines.push(lastAutoConfigSummary);
     }
@@ -3148,9 +3174,9 @@ function openMatchEditModal(poolName, matchLabel, p1Name, p2Name, defaultStreamI
     currentEditingMatchKey = key;
 
     const existing = matchOverrides[key] || {};
-    modalMatchTitle.textContent = `Pool ${poolName} - Match ${matchLabel} の設定`;
-    modalP1Label.textContent = p1Name ? `上段: ${p1Name}` : '上段 (Player 1)';
-    modalP2Label.textContent = p2Name ? `下段: ${p2Name}` : '下段 (Player 2)';
+    modalMatchTitle.textContent = t(`Pool ${poolName} - Match ${matchLabel} の設定`, `Pool ${poolName} - Match ${matchLabel} Settings`);
+    modalP1Label.textContent = p1Name ? t(`上段: ${p1Name}`, `Top: ${p1Name}`) : t('上段 (Player 1)', 'Top (Player 1)');
+    modalP2Label.textContent = p2Name ? t(`下段: ${p2Name}`, `Bottom: ${p2Name}`) : t('下段 (Player 2)', 'Bottom (Player 2)');
 
     modalP1Dq.checked = existing.dqP1 !== undefined ? Boolean(existing.dqP1) : Boolean(defaultDqInfo?.dqP1);
     modalP2Dq.checked = existing.dqP2 !== undefined ? Boolean(existing.dqP2) : Boolean(defaultDqInfo?.dqP2);
@@ -3456,80 +3482,76 @@ async function captureSheetElementAsJpeg(sheetEl, width, height, options = {}) {
     }
 
     if (optimizeForPdf) {
-        const ctx = sourceCanvas.getContext('2d');
-        const imgData = ctx.getImageData(0, 0, sourceCanvas.width, sourceCanvas.height);
-        const data = imgData.data;
-        for (let i = 0; i < data.length; i += 4) {
-            const gray = (data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8;
-            const snapped = gray > 246 ? 255 : gray;
-            data[i] = snapped;
-            data[i + 1] = snapped;
-            data[i + 2] = snapped;
-            data[i + 3] = 255;
-        }
-        ctx.putImageData(imgData, 0, 0);
+// === 印刷設定・大会情報を含めた親切なPDFファイル名ビルダー ===
+function buildSmartPdfFileName(targetPoolNames, usedSizesSet, usedOrientationsSet) {
+    const presetVal = presetSelect ? presetSelect.value : '';
+    const numStr = presetNumberInput ? presetNumberInput.value.trim() : '';
+    const kurobraGame = kurobraGameSelect ? kurobraGameSelect.value : 'sp';
+    const rawTournamentName = tournamentNameInput ? tournamentNameInput.value.trim() : '';
+
+    let slug = '';
+    if (presetVal === 'クロブラ') {
+        slug = `kurobra${numStr}${kurobraGame}`;
+    } else if (presetVal === 'Vic-Seekers') {
+        slug = `vic-seekers${numStr}`;
+    } else if (presetVal === 'IMPACT MAJOR') {
+        slug = `impact-major${numStr}`;
+    } else if (presetVal === 'テスト用') {
+        slug = `test-${getEffectiveElimFormat() === 'single' ? 'single' : 'double'}`;
+    } else if (rawTournamentName) {
+        // 例: "Vic-Seekers #1" -> "vic-seekers1", "第59回クロブラ" -> "第59回クロブラ"
+        slug = rawTournamentName
+            .replace(/\s*#\s*(\d+)/g, '$1')
+            .replace(/[\\/:*?"<>|]+/g, '')
+            .replace(/\s+/g, '-')
+            .replace(/-+/g, '-')
+            .replace(/^-|-$/g, '')
+            .toLowerCase();
+    } else {
+        slug = 'bracket';
     }
 
-    return sourceCanvas.toDataURL('image/jpeg', quality);
+    const totalPoolsCount = Object.keys(poolsData).length;
+    const poolPart = (targetPoolNames.length === 1 && totalPoolsCount > 1)
+        ? `pool${String(targetPoolNames[0]).replace(/[\\/:*?"<>|\s]+/g, '')}`
+        : '';
+
+    const sizesArr = Array.from(usedSizesSet);
+    const sizePart = sizesArr.length > 0
+        ? sizesArr.map(s => String(s).toLowerCase()).join('-')
+        : (printSizeSelect ? printSizeSelect.value.toLowerCase() : 'a3');
+
+    const formatOrient = (o) => {
+        if (o === 'portrait') return IS_EN ? 'portrait' : 'portrait(縦)';
+        return IS_EN ? 'landscape' : 'landscape(横)';
+    };
+    const orientsArr = Array.from(usedOrientationsSet);
+    let orientPart = formatOrient(printOrientationSelect ? printOrientationSelect.value : 'landscape');
+    if (orientsArr.length === 1) {
+        orientPart = formatOrient(orientsArr[0]);
+    } else if (orientsArr.length > 1) {
+        orientPart = IS_EN ? 'mixed-orientation' : 'mixed(縦横混在)';
+    }
+
+    const fileParts = ['bp', slug];
+    if (poolPart) fileParts.push(poolPart);
+    fileParts.push(sizePart, orientPart);
+
+    return `${fileParts.join('_')}.pdf`;
 }
-
-// === 画像エクスポート機能 (.jpg) ===
-document.getElementById('export-btn').addEventListener('click', async () => {
-    hideInlineMessage(exportErrorMsg);
-    const isSheetDrawn = !document.getElementById('main-sheet-body').classList.contains('hidden');
-    if (!isSheetDrawn) {
-        showInlineError(exportErrorMsg, '先に初期設定を完了し、「ブラケットを描画する」を押してください。');
-        return;
-    }
-
-    const btn = document.getElementById('export-btn');
-    const originalText = btn.textContent;
-    btn.textContent = '生成中...';
-    btn.disabled = true;
-
-    const currentZoom = Number(zoomSlider.value);
-    previewArea.classList.add('exporting');
-
-    scaleWrapper.style.transform = 'none';
-    scaleWrapper.style.width = `${previewArea.offsetWidth}px`;
-    scaleWrapper.style.height = `${previewArea.offsetHeight}px`;
-
-    try {
-        const width = previewArea.offsetWidth;
-        const height = previewArea.offsetHeight;
-        const dataUrl = await captureSheetElementAsJpeg(previewArea, width, height, {
-            pixelRatio: 2,
-            quality: 0.92,
-            optimizeForPdf: false
-        });
-
-        const link = document.createElement('a');
-        link.download = `Pool_${poolSelect.value || 'bracket'}.jpg`;
-        link.href = dataUrl;
-        link.click();
-    } catch (err) {
-        console.error('画像生成に失敗しました:', err);
-        showInlineError(exportErrorMsg, '画像生成に失敗しました。');
-    } finally {
-        previewArea.classList.remove('exporting');
-        setZoom(currentZoom);
-        btn.textContent = originalText;
-        btn.disabled = false;
-    }
-});
 
 // === 印刷画面を表示せず直接PDFファイルを生成・ダウンロードするエンジン ===
 async function downloadPoolsAsPdfDirect(targetPoolNames, triggerBtn) {
     if (!targetPoolNames || targetPoolNames.length === 0) return;
     if (!window.jspdf || !window.jspdf.jsPDF) {
-        showInlineError(exportErrorMsg, 'PDF生成ライブラリ(jsPDF)の読み込みに失敗しました。ページを再読み込みしてください。');
+        showInlineError(exportErrorMsg, t('PDF生成ライブラリ(jsPDF)の読み込みに失敗しました。ページを再読み込みしてください。', 'Failed to load jsPDF library. Please reload the page.'));
         return;
     }
 
     const originalBtnText = triggerBtn ? triggerBtn.textContent : '';
     if (triggerBtn) {
         triggerBtn.disabled = true;
-        triggerBtn.textContent = 'PDF生成中...';
+        triggerBtn.textContent = t('PDF生成中...', 'Generating PDF...');
     }
 
     isPrintingMode = true;
@@ -3563,6 +3585,8 @@ async function downloadPoolsAsPdfDirect(targetPoolNames, triggerBtn) {
 
     const { jsPDF } = window.jspdf;
     let pdfDoc = null;
+    const usedSizesSet = new Set();
+    const usedOrientationsSet = new Set();
 
     batchPrintContainer.innerHTML = '';
     batchPrintContainer.classList.remove('hidden');
@@ -3575,7 +3599,7 @@ async function downloadPoolsAsPdfDirect(targetPoolNames, triggerBtn) {
             if (!poolObj) continue;
 
             if (triggerBtn && targetPoolNames.length > 1) {
-                triggerBtn.textContent = `PDF生成中... (${i + 1}/${targetPoolNames.length})`;
+                triggerBtn.textContent = `${t('PDF生成中...', 'Generating PDF...')} (${i + 1}/${targetPoolNames.length})`;
             }
 
             let size = printSizeSelect.value;
@@ -3586,6 +3610,8 @@ async function downloadPoolsAsPdfDirect(targetPoolNames, triggerBtn) {
                 size = recForPool.size;
                 orientation = recForPool.orientation;
             }
+            usedSizesSet.add(size);
+            usedOrientationsSet.add(orientation);
 
             const dim = paperDimensionsMm[size] || paperDimensionsMm.A3;
             const pageW_mm = orientation === 'landscape' ? dim.long : dim.short;
@@ -3685,16 +3711,12 @@ async function downloadPoolsAsPdfDirect(targetPoolNames, triggerBtn) {
         }
 
         if (pdfDoc) {
-            const tName = tournamentNameInput ? tournamentNameInput.value.trim().replace(/[\\/:*?"<>|]+/g, '_') : '';
-            const fileName = targetPoolNames.length === 1
-                ? `${tName ? tName + '_' : ''}Pool_${targetPoolNames[0]}.pdf`
-                : `${tName ? tName + '_' : ''}All_Pools_${targetPoolNames.length}sheets.pdf`;
-
+            const fileName = buildSmartPdfFileName(targetPoolNames, usedSizesSet, usedOrientationsSet);
             pdfDoc.save(fileName);
         }
     } catch (err) {
         console.error('PDF直接生成エラー:', err);
-        showInlineError(exportErrorMsg, `PDFファイルの生成に失敗しました: ${err.message}`);
+        showInlineError(exportErrorMsg, t(`PDFファイルの生成に失敗しました: ${err.message}`, `Failed to generate PDF: ${err.message}`));
     } finally {
         batchPrintContainer.innerHTML = '';
         batchPrintContainer.classList.add('hidden');
@@ -3827,7 +3849,8 @@ async function fetchAndCheckMaintenanceStatus() {
     const stamp = Date.now();
     const candidates = [
         `maintenance.json?t=${stamp}`,
-        `../maintenance.json?t=${stamp}`
+        `../maintenance.json?t=${stamp}`,
+        `../../maintenance.json?t=${stamp}`
     ];
 
     for (const url of candidates) {
