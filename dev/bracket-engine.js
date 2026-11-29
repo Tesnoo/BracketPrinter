@@ -6,7 +6,7 @@
 const SLOT_HEIGHT_24 = 80;
 const WINNERS_SLOT_HEIGHT_32 = 88;
 const LOSERS_SLOT_HEIGHT_32 = 90;
-const ROUND_HEADER_TOTAL_HEIGHT = 38;
+const ROUND_HEADER_TOTAL_HEIGHT = 40;
 
 // === HTML要素生成ヘルパー ===
 function createElement(tag, className = '', textContent = '') {
@@ -1954,43 +1954,6 @@ function buildBracketSheetContent(poolName, bracketContainerEl, rosterContainerE
     const wColsCount = wContainer.children.length;
     const lColsCount = (!isSingle && (isGfMode || lCountNum > 0)) ? lContainer.children.length : 0;
 
-    // 通過先フェーズブロックはデフォルトをコンパクトにし、文字数が長い場合のみ必要最小限に広げる
-    const samplePhaseLabel = isSingle ? targetPhaseName : `${targetPhaseName} [W]`;
-    let qualVisualUnits = 0;
-    for (const ch of String(samplePhaseLabel || '')) {
-        qualVisualUnits += /[^\x00-\x7F]/.test(ch) ? 1.85 : 1.0;
-    }
-    let qualColWidthPx = Math.max(166, Math.min(242, Math.round(qualVisualUnits * 6.4 + 26)));
-
-    let qualBranchGapPx = 38;
-    let qualSlotHeightPx = 24;
-    let qualTopFontPx = 10.5;
-    let qualBotFontPx = 10.5;
-    let qualTopOffsetPx = -13;
-    let qualBotOffsetPx = -14;
-
-    if (effW >= 8 && isFinalWLoserDirectQual) {
-        qualBranchGapPx = 22;
-        qualSlotHeightPx = 18;
-        qualTopFontPx = 9.5;
-        qualBotFontPx = 9.5;
-        qualTopOffsetPx = -10.5;
-        qualBotOffsetPx = -11;
-    } else if (effW >= 4 && isFinalWLoserDirectQual) {
-        qualBranchGapPx = 32;
-        qualSlotHeightPx = 22;
-        qualTopFontPx = 10;
-        qualBotFontPx = 10;
-        qualTopOffsetPx = -12;
-        qualBotOffsetPx = -13;
-    } else if (targetLosersBracketQuals >= 8) {
-        qualSlotHeightPx = 20;
-        qualTopFontPx = 10;
-        qualBotFontPx = 10;
-        qualTopOffsetPx = -12;
-        qualBotOffsetPx = -12.5;
-    }
-
     if (isPortraitMode) {
         if (playerCount >= 41 && lColsCount > 0) {
             boxHeightPx = 35;
@@ -2006,7 +1969,6 @@ function buildBracketSheetContent(poolName, bracketContainerEl, rosterContainerE
             seedLabelOffsetPx = -9.5;
             wSlotUnit = 68;
             lSlotUnit = 68;
-            qualColWidthPx = Math.min(qualColWidthPx, 178);
         } else if (playerCount >= 33) {
             boxHeightPx = 44;
             colWidthPx = 188;
@@ -2019,7 +1981,6 @@ function buildBracketSheetContent(poolName, bracketContainerEl, rosterContainerE
             dropLabelOffsetPx = -11.5;
             wSlotUnit = 86;
             lSlotUnit = 88;
-            qualColWidthPx = Math.min(qualColWidthPx, 184);
         } else if (playerCount >= 25) {
             boxHeightPx = 52;
             colWidthPx = 224;
@@ -2058,7 +2019,7 @@ function buildBracketSheetContent(poolName, bracketContainerEl, rosterContainerE
     let totalCanvasHeight = 1670;
 
     if (isPortraitMode) {
-        const wRowWidth = (wColsCount * (colWidthPx + colGapPx)) + 328 + 24;
+        const wRowWidth = (wColsCount * (colWidthPx + colGapPx)) + 336 + 24;
         const lRowWidth = (lColsCount * (colWidthPx + colGapPx)) + 20;
         const rawNeedW = Math.max(1680, wRowWidth, lRowWidth);
         const initialBodyHeight = Math.max(winnersHeightPx + (lColsCount > 0 ? bracketGapPx + losersHeightPx : 0), rosterEstimatedHeight);
@@ -2092,7 +2053,7 @@ function buildBracketSheetContent(poolName, bracketContainerEl, rosterContainerE
     } else {
         const maxCols = Math.max(wColsCount, lColsCount);
         const estimatedBracketWidth = maxCols * (colWidthPx + colGapPx);
-        const rawNeedW = Math.max(2362, estimatedBracketWidth + 328 + 40);
+        const rawNeedW = Math.max(2362, estimatedBracketWidth + 336 + 40);
         const initialBodyHeight = Math.max(winnersHeightPx + (lColsCount > 0 ? bracketGapPx + losersHeightPx : 0), rosterEstimatedHeight);
         const rawNeedH = Math.max(1670, initialBodyHeight + 76);
 
@@ -2100,7 +2061,41 @@ function buildBracketSheetContent(poolName, bracketContainerEl, rosterContainerE
         totalCanvasHeight = Math.round(totalCanvasWidth / Math.SQRT2);
     }
 
-    // 2つの通過ボックスの正確な中心間距離の半分を算出（上下の点線がボックス中央にピタッと接続）
+    // 通過先フェーズの横幅を「対戦カードのプレイヤー名記入欄」と同じサイズに設定
+    const playerAreaWidthPx = Math.max(124, colWidthPx - labelWidthPx - checkboxWidthPx - 24);
+    const qualColWidthPx = playerAreaWidthPx;
+
+    // 通過先フェーズの縦幅を対戦カードと同等サイズにし、ブロック間の余白も十分に確保（W8/L16等の密集時のみ自動圧縮）
+    let qualSlotHeightPx = Math.max(36, Math.round(boxHeightPx * 0.90));
+    let qualBranchGapPx = 64;
+    let qualTopFontPx = 10.5;
+    let qualBotFontPx = 10.5;
+    let qualTopOffsetPx = -15;
+    let qualBotOffsetPx = -16;
+
+    if (effW >= 8 && isFinalWLoserDirectQual) {
+        qualSlotHeightPx = Math.min(30, Math.round(boxHeightPx * 0.80));
+        qualBranchGapPx = 32;
+        qualTopFontPx = 9.5;
+        qualBotFontPx = 9.5;
+        qualTopOffsetPx = -12;
+        qualBotOffsetPx = -12.5;
+    } else if (effW >= 4 && isFinalWLoserDirectQual) {
+        qualSlotHeightPx = Math.max(34, Math.round(boxHeightPx * 0.85));
+        qualBranchGapPx = 54;
+        qualTopFontPx = 10;
+        qualBotFontPx = 10;
+        qualTopOffsetPx = -14;
+        qualBotOffsetPx = -15;
+    } else if (targetLosersBracketQuals >= 8) {
+        qualSlotHeightPx = Math.min(34, Math.round(boxHeightPx * 0.85));
+        qualTopFontPx = 10;
+        qualBotFontPx = 10;
+        qualTopOffsetPx = -13;
+        qualBotOffsetPx = -14;
+    }
+
+    // 2つの通過ボックスの正確な中心間距離の半分を算出（太い点線が上下ボックスの中央にピタッと接続）
     const qualBranchHalfPx = Math.round((qualBranchGapPx + qualSlotHeightPx) / 2);
 
     targetSheetEl.style.setProperty('--match-box-h', `${boxHeightPx}px`);
